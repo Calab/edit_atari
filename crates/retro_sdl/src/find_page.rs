@@ -76,6 +76,8 @@ pub struct View<'a> {
     pub match_inverse: bool,
     pub line: &'a str,
     pub editor_line: bool,
+    /// The last search found nothing: say so in the panel.
+    pub not_found: bool,
 }
 
 pub struct FindPage {
@@ -98,6 +100,7 @@ const FIND: &str = "Find";
 const REPLACE: &str = "Replace with";
 const MATCH_CASE: &str = "Match case";
 const MATCH_INVERSE: &str = "Match inverse";
+const NOT_FOUND: &str = "Not found";
 const FIND_NEXT: &str = "Find Next";
 const REPLACE_ONE: &str = "Replace";
 const REPLACE_ALL: &str = "Replace All";
@@ -185,7 +188,8 @@ impl FindPage {
                     + button(font, REPLACE_ONE)
                     + button(font, REPLACE_ALL)
                     + button(font, CLOSE)
-                    + pad * 6;
+                    + font.measure(NOT_FOUND)
+                    + pad * 10;
                 fields.max(buttons)
             }
             Mode::GoTo => {
@@ -262,6 +266,15 @@ impl FindPage {
                     ));
                     ui.checkbox(check_f, fx + field_w + pad * 4, text_y(y), check_label, on);
                     y += row;
+                }
+                if v.not_found {
+                    ui.font.draw(
+                        ui.canvas,
+                        lx,
+                        text_y(y),
+                        NOT_FOUND,
+                        Color::RGB(0xC0, 0x20, 0x20),
+                    );
                 }
                 // Buttons along the bottom, right-aligned.
                 let mut bx = x0 + w - pad * 3;

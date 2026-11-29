@@ -1736,10 +1736,12 @@ impl App {
     /// selected text if it's on one line.
     fn open_find(&mut self, replace: bool) {
         self.close_menu();
-        if let Some((a, b)) = self.editor.selection()
-            && a.line == b.line
-        {
-            let codes = self.editor.doc.lines()[a.line][a.col..b.col].to_vec();
+        if let Some((a, b)) = self.editor.selection() {
+            // The Find box holds one line: of a selection over several
+            // lines, its first line's part.
+            let line = &self.editor.doc.lines()[a.line];
+            let end = if a.line == b.line { b.col } else { line.len() };
+            let codes = line[a.col.min(end)..end].to_vec();
             self.find_field = self.field_editor(codes);
         }
         let focus = if replace && !self.find_field.doc.line(0).is_empty() {
@@ -1974,6 +1976,10 @@ impl App {
             match_inverse: self.match_inverse,
             line: &self.line_text,
             editor_line: self.config.goto_editor_line,
+            not_found: self
+                .message
+                .as_deref()
+                .is_some_and(|m| m.starts_with("Not found")),
         }
     }
 
