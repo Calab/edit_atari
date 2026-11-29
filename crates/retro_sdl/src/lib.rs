@@ -13,6 +13,7 @@ mod image_page;
 mod local_time;
 pub mod menu;
 mod new_image;
+mod os_keys;
 mod prefs;
 mod print_page;
 pub mod render;

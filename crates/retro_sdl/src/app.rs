@@ -3468,6 +3468,17 @@ impl App {
             _ => (k, m),
         };
         let atari_ctrl = m.intersects(self.atari_ctrl_mod());
+        // Alt as the CONTROL key, with Shift: not for Windows' language switch.
+        if self.config.control_key.alt
+            && atari_ctrl
+            && m.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD)
+            && matches!(
+                k,
+                Keycode::LSHIFT | Keycode::RSHIFT | Keycode::LALT | Keycode::RALT
+            )
+        {
+            crate::os_keys::keep_alt_shift_for_the_editor();
+        }
         let editor_ctrl = m.intersects(self.shortcut_mod()) && !atari_ctrl;
         let shift = m.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let alt = m.intersects(Mod::LALTMOD | Mod::RALTMOD) && !atari_ctrl;
