@@ -8,7 +8,6 @@ use sdl2::render::{Canvas, Texture};
 use sdl2::video::Window;
 
 use crate::app::{App, Frame, Overlay};
-use crate::config::ControlKey;
 use crate::find_page;
 use crate::menu::{self, THEME};
 use crate::render::Grid;
@@ -537,10 +536,6 @@ impl App {
     }
 
     fn help_text(&self) -> String {
-        let (ctrl_key, alt_key) = (
-            ControlKey::modifier_label(false),
-            ControlKey::modifier_label(true),
-        );
         // The editor's own shortcuts: Command on macOS, Ctrl elsewhere.
         let shortcuts = if cfg!(target_os = "macos") {
             "Menus  Option+F / E / V / H, or F10\n\
@@ -591,7 +586,6 @@ impl App {
              F5  Key click on/off\n\
              F6  Standard / international character set\n\
              F7  CONTROL key on left/right side toggle\n\
-             F8  CONTROL on {ctrl_key}/{alt_key} toggle\n\
              F9  Preferences\n\
              F10  Menus\n\
              \n\

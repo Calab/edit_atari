@@ -22,8 +22,8 @@ character set is built in.
 - Atari keyboard behaviour on a PC keyboard:
   - **RIGHT-CTRL** acts as the Atari CONTROL key, so left Ctrl stays free
     for editor commands. Any Ctrl or Alt key can be chosen instead: F7
-    switches between left and right, F8 between Ctrl and Alt (or set both
-    in Preferences). If the left Ctrl is the CONTROL key, the right one
+    switches between left and right (Ctrl or Alt is chosen in
+    Preferences). If the left Ctrl is the CONTROL key, the right one
     does the editor commands. On a Mac, where the commands use ⌘, the left
     **control** key is the Atari CONTROL key by default, and Option can be
     chosen instead.

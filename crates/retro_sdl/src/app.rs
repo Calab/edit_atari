@@ -3592,7 +3592,6 @@ impl App {
             Keycode::F6 => Some(Command::ToggleCharset),
             Keycode::F5 => Some(Command::ToggleClick),
             Keycode::F7 => Some(Command::ToggleControlSide),
-            Keycode::F8 => Some(Command::ToggleControlAlt),
             Keycode::F9 => {
                 self.open_prefs(Field::WarnOn);
                 return false;
