@@ -186,8 +186,7 @@ fn authors() -> String {
 /// Program details for Help > About.
 fn about() -> String {
     format!(
-        "Edit Atari\n\
-         Version {}\n\
+        "Edit Atari, version {}\n\
          \n\
          A text editor for Atari 8-bit computer files.\n\
          \n\
@@ -202,8 +201,7 @@ fn about() -> String {
          The authors are not responsible for lost or damaged\n\
          files, disk images or data.\n\
          \n\
-         Source code:\n\
-         {}",
+         Source code: {}",
         env!("CARGO_PKG_VERSION"),
         authors(),
         env!("CARGO_PKG_REPOSITORY"),
