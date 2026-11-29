@@ -35,8 +35,8 @@ pub enum Purpose {
     /// Choose a format to read the current file in; the buttons are the
     /// formats' names, then Cancel.
     ReopenAs,
-    /// Some lines would be saved as ERROR- lines: Save Anyway / Cancel.
-    SaveProblemLines,
+    /// The save has something to warn about: Save Anyway / Cancel.
+    SaveWarning,
     /// Choose the format to save in; the buttons are the formats' names,
     /// then Cancel.
     SaveAsFormat,
@@ -170,12 +170,11 @@ impl Dialog {
     }
 
     /// Buttons: 0 = Save Anyway, 1 = Cancel.
-    /// `lines` are (line number, index in the editor).
-    pub fn save_problem_lines(format: &str, lines: &[(u32, usize)]) -> Self {
+    pub fn save_warning(format: &str, warning: &str) -> Self {
         Self {
-            purpose: Purpose::SaveProblemLines,
-            title: "Syntax errors".into(),
-            text: problem_lines_text(format, lines),
+            purpose: Purpose::SaveWarning,
+            title: format!("Saving as {format}"),
+            text: warning.into(),
             buttons: vec!["Save Anyway", "Cancel"],
             focus: 1,
             cancel: 1,
@@ -367,23 +366,39 @@ impl Dialog {
     }
 }
 
-/// The Syntax errors dialog's text: each line by its number and where it
-/// is in the editor (the first eight, then how many more).
-fn problem_lines_text(format: &str, lines: &[(u32, usize)]) -> String {
-    const SHOWN: usize = 8;
-    let mut s = if lines.len() == 1 {
-        "1 line has a syntax error:\n".to_string()
-    } else {
-        format!("{} lines have syntax errors:\n", lines.len())
-    };
-    for (number, index) in lines.iter().take(SHOWN) {
-        s += &format!("\n    Line {number} (editor line {})", index + 1);
+/// Editor line numbers for a message: the first eight, then "...".
+fn list_lines(v: &[usize]) -> String {
+    let shown: Vec<String> = v.iter().take(8).map(|n| n.to_string()).collect();
+    let more = if v.len() > 8 { ", ..." } else { "" };
+    format!("{}{more}", shown.join(", "))
+}
+
+/// The save warning's text: "This file contains:" and a bullet for each
+/// kind of problem, with the editor lines it's on. `syntax` are the lines
+/// that will be saved as ERROR- lines (as `(number, editor index)`);
+/// `long` the editor lines (1-based) longer than `limit` characters.
+/// `None` if there is nothing to warn about.
+pub fn save_warning_text(syntax: &[(u32, usize)], long: &[usize], limit: usize) -> Option<String> {
+    let mut items = Vec::new();
+    if !syntax.is_empty() {
+        let lines: Vec<usize> = syntax.iter().map(|&(_, i)| i + 1).collect();
+        items.push(format!(
+            "Syntax errors on lines {} (saved as ERROR- lines)",
+            list_lines(&lines)
+        ));
     }
-    if lines.len() > SHOWN {
-        s += &format!("\n    ...and {} more.", lines.len() - SHOWN);
+    if !long.is_empty() {
+        items.push(format!(
+            "Lines longer than {limit} characters on lines {} (the computer can't \
+             type them in; abbreviating keywords, such as PR. for PRINT, shortens them)",
+            list_lines(long)
+        ));
     }
-    s += &format!("\n\nThey will be saved as ERROR- lines, as {format} would.");
-    s
+    if items.is_empty() {
+        return None;
+    }
+    let bullets: Vec<String> = items.iter().map(|i| format!("- {i}")).collect();
+    Some(format!("This file contains:\n{}", bullets.join("\n")))
 }
 
 #[cfg(test)]
@@ -391,13 +406,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn problem_lines_show_both_numbers() {
-        let t = problem_lines_text("Atari BASIC", &[(10, 2), (30, 0)]);
-        assert!(t.starts_with("2 lines have syntax errors:\n"), "{t}");
-        assert!(t.contains("Line 10 (editor line 3)"), "{t}");
-        assert!(t.contains("Line 30 (editor line 1)"), "{t}");
-        assert!(t.ends_with("as Atari BASIC would."), "{t}");
-        let many: Vec<(u32, usize)> = (0..10).map(|i| (i * 10, i as usize)).collect();
-        assert!(problem_lines_text("X", &many).contains("...and 2 more."));
+    fn save_warning_lists_each_kind_of_problem() {
+        assert_eq!(save_warning_text(&[], &[], 114), None);
+        let t = save_warning_text(&[(10, 2), (30, 0)], &[], 114).unwrap();
+        assert_eq!(
+            t,
+            "This file contains:\n- Syntax errors on lines 3, 1 (saved as ERROR- lines)"
+        );
+        let many: Vec<usize> = (1..=10).collect();
+        let t = save_warning_text(&[(10, 2)], &many, 114).unwrap();
+        assert!(
+            t.contains("\n- Lines longer than 114 characters on lines 1, 2, 3, 4, 5, 6, 7, 8, ...")
+        );
     }
 }

@@ -1036,6 +1036,50 @@ impl App {
     /// only after asking (the OS dialog has asked about other files).
     fn save_as_target(&mut self, target: Source, then: Option<After>) {
         let text = self.spec.machine.text_format();
+        // A name without an extension gets the format's own (the
+        // document's format, or text if that can't be saved).
+        if let Source::File(path) = &target
+            && path.extension().is_none()
+            && !path.as_os_str().is_empty()
+        {
+            let format = if self.format.can_encode() {
+                self.format
+            } else {
+                text
+            };
+            let lower = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.chars().any(|c| c.is_ascii_lowercase()));
+            let ext = if lower {
+                format.extension().to_ascii_lowercase()
+            } else {
+                format.extension().to_ascii_uppercase()
+            };
+            let mut name = path.clone().into_os_string();
+            name.push(".");
+            name.push(ext);
+            let named = PathBuf::from(name);
+            if named.exists() {
+                // The OS dialog asked about the name as typed, not this.
+                let folder = named
+                    .parent()
+                    .and_then(|p| p.file_name())
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                let file = Source::File(named);
+                self.dialog = Some(Dialog::replace_in_image(&file.name(), &folder));
+                self.pending_save = Some(PendingSave {
+                    target: file,
+                    replace: true,
+                    format,
+                    then,
+                    confirmed: false,
+                    overwrite: false,
+                });
+                return;
+            }
+            return self.save_as_target(Source::File(named), then);
+        }
         let ext = target.extension().unwrap_or_default().to_ascii_uppercase();
         let replace = matches!(target, Source::File(_));
         let uses = |f: &&'static dyn FileFormat| {
@@ -1095,6 +1139,26 @@ impl App {
         }
     }
 
+    /// What to warn about before writing `encoded`: lines saved as ERROR-
+    /// lines, and (in a program format, not plain text) lines longer than
+    /// the line warning's column, which the computer can't type in.
+    fn save_warning(&self, save: &PendingSave, encoded: &retro_core::Encoded) -> Option<String> {
+        let limit = self.config.warning_column();
+        let long: Vec<usize> = match limit {
+            Some(limit) if !format::same(save.format, self.spec.machine.text_format()) => self
+                .editor
+                .doc
+                .lines()
+                .iter()
+                .enumerate()
+                .filter(|(_, l)| l.len() > limit && l.iter().any(|&b| b != b' '))
+                .map(|(i, _)| i + 1)
+                .collect(),
+            _ => Vec::new(),
+        };
+        crate::dialog::save_warning_text(&encoded.problem_lines, &long, limit.unwrap_or(0))
+    }
+
     /// Write a pending save, first asking if lines would be saved as
     /// ERROR- lines. On success the file becomes the document's.
     fn save_to(&mut self, save: PendingSave) {
@@ -1130,11 +1194,10 @@ impl App {
             self.pending_save = Some(save);
             return;
         }
-        if !encoded.problem_lines.is_empty() && !save.confirmed {
-            self.dialog = Some(Dialog::save_problem_lines(
-                save.format.name(),
-                &encoded.problem_lines,
-            ));
+        if !save.confirmed
+            && let Some(warning) = self.save_warning(&save, &encoded)
+        {
+            self.dialog = Some(Dialog::save_warning(save.format.name(), &warning));
             self.pending_save = Some(save);
             return;
         }
@@ -1239,7 +1302,7 @@ impl App {
                 1 => self.perform(after),
                 _ => {}
             },
-            Purpose::SaveProblemLines => {
+            Purpose::SaveWarning => {
                 if let Some(mut save) = self.pending_save.take()
                     && button == 0
                 {
