@@ -415,8 +415,14 @@ impl App {
         ));
         parts.push((
             match self.editor.wrap {
-                WrapMode::Native => format!("{} columns", self.spec.machine.screen_columns()),
-                WrapMode::Window => "Window width".into(),
+                // The screen's size in characters; "Fixed" after the
+                // columns when they are the machine's.
+                WrapMode::Native => format!(
+                    "{} Fixed x {}",
+                    self.spec.machine.screen_columns(),
+                    f.layout.rows
+                ),
+                WrapMode::Window => format!("{} x {}", f.layout.text_cols, f.layout.rows),
             },
             t.text,
         ));
