@@ -84,7 +84,8 @@ impl AtariKeyboard {
     pub fn handle(&mut self, input: KeyInput) -> EditAction {
         let KeyInput { key, mods } = input;
 
-        if self.escape_pending {
+        // On a real Atari, Return acts normally and leaves ESC pending.
+        if self.escape_pending && key != Key::Enter {
             self.escape_pending = false;
             if let Some(code) = Self::literal_code(input) {
                 return EditAction::Insert(code);
@@ -246,6 +247,16 @@ mod tests {
         let mut kb = AtariKeyboard::new();
         press(&mut kb, Escape);
         assert_eq!(press(&mut kb, Char('Q')), EditAction::Insert(b'Q'));
+        assert!(!kb.escape_pending);
+    }
+
+    #[test]
+    fn enter_after_escape_leaves_escape_pending() {
+        let mut kb = AtariKeyboard::new();
+        press(&mut kb, Escape);
+        assert_eq!(press(&mut kb, Enter), EditAction::NewLine);
+        assert!(kb.escape_pending);
+        assert_eq!(press(&mut kb, Up), EditAction::Insert(0x1C));
         assert!(!kb.escape_pending);
     }
 
