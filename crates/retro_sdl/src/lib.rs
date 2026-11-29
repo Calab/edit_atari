@@ -32,6 +32,9 @@ use sdl2::mouse::MouseButton;
 pub use config::{Config, ControlKey};
 use render::{ColorModel, Palette};
 
+/// Points added to the menu and panel font sizes: 2 smaller on a Mac.
+const UI_FONT_ADJUST: f32 = if cfg!(target_os = "macos") { -2.0 } else { 0.0 };
+
 /// The window icon: the icon character filling 64x64 pixels, as the
 /// icon files in `assets/icons` are drawn.
 fn window_icon(spec: &AppSpec) -> Option<sdl2::surface::Surface<'static>> {
@@ -130,10 +133,13 @@ pub fn run(spec: AppSpec, file: Option<PathBuf>) -> Result<(), String> {
     let (pw, _) = canvas.output_size()?;
     let (ww, _) = canvas.window().size();
     app.ratio = if ww > 0 { pw as f32 / ww as f32 } else { 1.0 };
-    let mut font = ui_font::UiFont::new(&creator, 15.0 * app.ratio, ui_font::Style::Proportional);
-    let mut mono = ui_font::UiFont::new(&creator, 14.0 * app.ratio, ui_font::Style::Monospace);
+    // The Mac's system font looks larger at the same size, so it is used
+    // 2 points smaller there.
+    let ui_px = |points: f32| (points + UI_FONT_ADJUST) * app.ratio;
+    let mut font = ui_font::UiFont::new(&creator, ui_px(15.0), ui_font::Style::Proportional);
+    let mut mono = ui_font::UiFont::new(&creator, ui_px(14.0), ui_font::Style::Monospace);
     // The Preferences page packs a lot in, so it uses a smaller size.
-    let mut small = ui_font::UiFont::new(&creator, 12.0 * app.ratio, ui_font::Style::Proportional);
+    let mut small = ui_font::UiFont::new(&creator, ui_px(12.0), ui_font::Style::Proportional);
     app.set_ui_metrics(font.line_height());
     app.gutter_advance = mono.digit_advance();
     // The line numbers, in the monospace font sized to the characters
