@@ -46,16 +46,15 @@ character set is built in.
   shows the line's length. Change the limit or turn it off in Preferences.
 - 40-column Atari layout with the 2-column margin, or wrapping at the window
   width (F4).
-- Line numbers (Options > Line Numbers): each line's number in the editor,
+- Line numbers (View > Line Numbers): each line's number in the editor,
   in a column left of the text that doesn't take any of the Atari's 40
   columns. The cursor's line is highlighted. They can be printed too.
 - The XL/XE key click, reproduced from the Atari OS click routine (F5 turns it
   off).
-- A steady cursor, as on the Atari, or a flashing one (Options > Flashing
-  Cursor).
+- A steady cursor, as on the Atari, or a flashing one (in Preferences).
 - Atari font files (`.FNT`, 1024 bytes, as Atari font editors save them;
   also as DOS binary-load files) can replace the standard and
-  international character sets: Options > Fonts shows each set's
+  international character sets: View > Fonts shows each set's
   characters, with a Browse button and a Built-in check box: ticking it
   goes back to the built-in set, unticking it brings back the last font
   loaded. The chosen fonts are used
@@ -74,7 +73,7 @@ character set is built in.
   Atari DOS 2, MyDOS and SpartaDOS disks, directories included, and makes
   new blank images (see [Disk images](#disk-images)).
 
-- File, Edit, Options and Help menus, with the usual shortcuts (Ctrl+N, O,
+- File, Edit, View and Help menus, with the usual shortcuts (Ctrl+N, O,
   S, P, Z, Y, X, C, V, A; on a Mac ⌘N, ⌘O, ⌘S and so on, with ⇧⌘Z for
   Redo and ⌘-arrows for the start and end of a line or the file),
   Ctrl+Left/Right (⌥ on a Mac) to move by words, with Shift to select,
@@ -93,7 +92,7 @@ character set is built in.
   changed in it.
 - The window opens at the size it had when last closed, maximized if it
   was (the window closed last decides).
-- A Preferences page (Options > Preferences, Ctrl+, or F9): display width,
+- A Preferences page (Edit > Preferences, Ctrl+, or F9): display width,
   line numbers, zoom, text and background colours, character set, key click, flashing
   cursor, CONTROL key, line length warning, attract mode, default folder (last used or a
   fixed one), and whether to save preferences on exit. Changes apply at

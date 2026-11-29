@@ -171,7 +171,7 @@ pub struct App {
     /// Files this window opened or saved, most recent first, for the
     /// recent files list.
     opened: Vec<String>,
-    /// The Options menu's character set item, for rebuilding the menus.
+    /// The View menu's character set item, for rebuilding the menus.
     alt_charset: Option<&'static str>,
     /// The file's modification time and size when last read or written,
     /// to notice another program changing it. For a file in a disk image,
@@ -255,7 +255,7 @@ impl App {
         let charset = config.charset.min(spec.machine.charsets().len() - 1);
         spec.machine.set_charset(charset);
         spec.keyboard.set_charset(charset);
-        // The Options menu toggles the second character set, if any.
+        // The View menu toggles the second character set, if any.
         let alt_charset = spec
             .machine
             .charsets()

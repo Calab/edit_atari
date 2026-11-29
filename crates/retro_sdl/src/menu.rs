@@ -115,7 +115,7 @@ const SEP: Item = Item {
 };
 
 /// The menus. `alt_charset` names the machine's second character set, if
-/// it has one, for a toggle in the Options menu; `images` adds the disk
+/// it has one, for a toggle in the View menu; `images` adds the disk
 /// image items to the File menu. In labels, `&` marks the hot key
 /// (underlined; pressing it chooses the item while the menu is open).
 pub fn menus(alt_charset: Option<&'static str>, recent: &[String], images: bool) -> Vec<Menu> {
@@ -148,28 +148,15 @@ pub fn menus(alt_charset: Option<&'static str>, recent: &[String], images: bool)
             items: edit_items(),
         },
         Menu {
-            title: "&Options",
+            title: "&View",
             items: vec![
-                item("&40 Columns", "F4", ToggleWrap),
-                item("&Line Numbers", "", ToggleLineNumbers),
                 item("Zoom &In", "Ctrl++", ZoomIn),
                 item("Zoom &Out", "Ctrl+-", ZoomOut),
                 SEP,
-                item("&Key Click", "F5", ToggleClick),
-                item("&Flashing Cursor", "", ToggleCursorFlash),
-                item("&Right-Side CONTROL Key", "F7", ToggleControlSide),
-                item(
-                    if cfg!(target_os = "macos") {
-                        "OP&TION as CONTROL Key"
-                    } else {
-                        "&ALT as CONTROL Key"
-                    },
-                    "F8",
-                    ToggleControlAlt,
-                ),
+                item("&40 Columns", "F4", ToggleWrap),
+                item("&Line Numbers", "", ToggleLineNumbers),
                 SEP,
                 item("Fo&nts...", "", Fonts),
-                item("&Preferences...", "Ctrl+,", Preferences),
             ],
         },
         Menu {
@@ -184,7 +171,7 @@ pub fn menus(alt_charset: Option<&'static str>, recent: &[String], images: bool)
         },
     ];
     if let Some(label) = alt_charset {
-        m[2].items.insert(4, item(label, "F6", ToggleCharset));
+        m[2].items.push(item(label, "F6", ToggleCharset));
     }
     // Find and Go to Line, in the Edit menu only (not the right-click one).
     m[1].items.extend([
@@ -194,6 +181,8 @@ pub fn menus(alt_charset: Option<&'static str>, recent: &[String], images: bool)
         item("Find Pre&vious", "Shift+F3", FindPrevious),
         item("R&eplace...", "Ctrl+H", Replace),
         item("&Go to Line...", "Ctrl+G", GoToLine),
+        SEP,
+        item("Preference&s...", "Ctrl+,", Preferences),
     ]);
     if !images {
         m[0].items

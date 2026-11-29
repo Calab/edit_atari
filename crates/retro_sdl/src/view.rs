@@ -543,7 +543,7 @@ impl App {
         );
         // The editor's own shortcuts: Command on macOS, Ctrl elsewhere.
         let shortcuts = if cfg!(target_os = "macos") {
-            "Menus  Option+F / E / O / H, or F10\n\
+            "Menus  Option+F / E / V / H, or F10\n\
              \u{2318}N / O / S  New / Open / Save\n\
              \u{21E7}\u{2318}S  Save As\n\
              \u{2318}P  Print to PDF\n\
@@ -562,7 +562,7 @@ impl App {
              Control-click  Right-click menu\n\
              \u{2318},  Preferences\n"
         } else {
-            "Menus  Alt+F / Alt+E / Alt+O / Alt+H, or F10\n\
+            "Menus  Alt+F / Alt+E / Alt+V / Alt+H, or F10\n\
              Ctrl+N / O / S  New / Open / Save\n\
              Ctrl+Shift+S  Save As\n\
              Ctrl+P  Print to PDF\n\

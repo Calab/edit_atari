@@ -1,4 +1,4 @@
-//! The Fonts page (Options > Fonts): for each of the machine's character
+//! The Fonts page (View > Fonts): for each of the machine's character
 //! sets, the font file last loaded, a Browse button, a Built-in check box
 //! (unticking it brings the font file back; greyed out until there is
 //! one), and a preview of the characters in use. Changes apply at once.
