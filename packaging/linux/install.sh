@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
 mkdir -p "$HOME/.local/bin" "$data/applications"
 install -m 755 atari_editor "$HOME/.local/bin/atari_editor"
-# Atari fonts for Options > Fonts.
+# Atari fonts for View > Fonts.
 mkdir -p "$data/atari_editor/fonts"
 cp fonts/FNT/* "$data/atari_editor/fonts/"
 for size in 16 32 48 64 128 256 512; do

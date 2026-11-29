@@ -75,7 +75,7 @@ jobs:
           cp "assets/fonts/atari/OFL.txt" "$dir/fonts/EightBit Atari OFL.txt"
           cp "assets/fonts/atari/Atari font license.txt" "$dir/fonts/"
           cp assets/fonts/ui/OFL.txt "$dir/fonts/Noto Sans OFL.txt"
-          # Atari .FNT fonts for Options > Fonts.
+          # Atari .FNT fonts for View > Fonts.
           mkdir "$dir/fonts/FNT"
           cp assets/fonts/FNT/* "$dir/fonts/FNT/"
           case "${{ runner.os }}" in
@@ -98,7 +98,7 @@ jobs:
               mkdir -p "$app/MacOS" "$app/Resources"
               cp target/release/atari_editor "$app/MacOS/"
               cp assets/icons/atari_editor.icns "$app/Resources/"
-              # Inside the app too, so Options > Fonts finds them wherever
+              # Inside the app too, so View > Fonts finds them wherever
               # the app is moved to.
               cp -R assets/fonts/FNT "$app/Resources/"
               sed -e "s/MACOS_MIN/$MACOSX_DEPLOYMENT_TARGET/g" -e "s/VERSION/$version/g" \
