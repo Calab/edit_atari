@@ -474,13 +474,35 @@ impl App {
             _ => String::new(),
         };
         let lines: Vec<(Option<String>, String)> = match self.overlay {
-            Overlay::Help | Overlay::FileTypes => text
-                .lines()
-                .map(|l| match l.find("  ") {
-                    Some(i) => (Some(l[..i].trim().into()), l[i..].trim().into()),
-                    None => (None, l.into()),
-                })
-                .collect(),
+            Overlay::Help | Overlay::FileTypes => {
+                let entries = join_help_lines(&text);
+                let key_w = entries
+                    .iter()
+                    .filter_map(|(k, _)| k.as_deref())
+                    .map(|k| font.measure(k))
+                    .max()
+                    .unwrap_or(0);
+                // Each paragraph is wrapped to the window's width (the
+                // source's own line breaks only join or separate them).
+                let mut out = Vec::new();
+                for (key, text) in entries {
+                    let room = if key.is_some() {
+                        (max_w - key_w - pad * 3).max(0)
+                    } else {
+                        max_w
+                    };
+                    for (i, piece) in wrap_words(font, &text, room).into_iter().enumerate() {
+                        // Later rows of a keyed entry sit under its text.
+                        let key = match (&key, i) {
+                            (Some(k), 0) => Some(k.clone()),
+                            (Some(_), _) => Some(String::new()),
+                            (None, _) => None,
+                        };
+                        out.push((key, piece));
+                    }
+                }
+                out
+            }
             _ => wrap_text(font, &self.spec.licensing, max_w),
         };
         let key_w = lines
@@ -584,6 +606,57 @@ impl App {
     }
 }
 
+/// The help text's entries: a line with a key and text (split at the
+/// first two spaces), or plain text. A line that starts with spaces
+/// continues the entry before it, and plain lines one after another make
+/// one paragraph; a blank line ends it. The source's own line breaks are
+/// only for the source's sake: the display wraps to its width.
+fn join_help_lines(text: &str) -> Vec<(Option<String>, String)> {
+    let mut out: Vec<(Option<String>, String)> = Vec::new();
+    for l in text.lines() {
+        let entry = match l.find("  ") {
+            Some(i) => (Some(l[..i].trim().to_string()), l[i..].trim().to_string()),
+            None => (None, l.trim().to_string()),
+        };
+        let joins = match (&entry, out.last()) {
+            // Continuation of a keyed entry.
+            ((Some(k), _), Some((Some(_), _))) if k.is_empty() => true,
+            // The next line of a plain paragraph.
+            ((None, t), Some((None, last))) => !t.is_empty() && !last.is_empty(),
+            _ => false,
+        };
+        if joins {
+            if let Some((_, last)) = out.last_mut() {
+                last.push(' ');
+                last.push_str(&entry.1);
+            }
+        } else {
+            out.push(entry);
+        }
+    }
+    out
+}
+
+/// Break `text` into rows no wider than `max_w` pixels, at spaces (a word
+/// wider than that gets a row to itself).
+fn wrap_words(font: &mut UiFont, text: &str, max_w: i32) -> Vec<String> {
+    let mut rows = vec![String::new()];
+    for word in text.split_whitespace() {
+        let row = rows.last_mut().unwrap();
+        if row.is_empty() {
+            row.push_str(word);
+            continue;
+        }
+        let candidate = format!("{row} {word}");
+        if font.measure(&candidate) <= max_w {
+            *row = candidate;
+        } else {
+            rows.push(word.to_string());
+        }
+    }
+    rows
+}
+
 /// Word-wrap text to `max_w` pixels, keeping each line's indentation.
 fn wrap_text(font: &mut UiFont, text: &str, max_w: i32) -> Vec<(Option<String>, String)> {
     let mut out = Vec::new();
@@ -605,4 +678,37 @@ fn wrap_text(font: &mut UiFont, text: &str, max_w: i32) -> Vec<(Option<String>, 
         out.push((None, cur));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::join_help_lines;
+
+    #[test]
+    fn help_lines_join_into_entries_and_paragraphs() {
+        let e = join_help_lines(
+            "Esc then key  Insert the key's code\n\
+             \x20             instead of acting\n\
+             F1  Help\n\
+             \n\
+             One plain line\n\
+             and its second.\n\
+             \n\
+             Another.",
+        );
+        assert_eq!(
+            e,
+            vec![
+                (
+                    Some("Esc then key".to_string()),
+                    "Insert the key's code instead of acting".to_string()
+                ),
+                (Some("F1".to_string()), "Help".to_string()),
+                (None, String::new()),
+                (None, "One plain line and its second.".to_string()),
+                (None, String::new()),
+                (None, "Another.".to_string()),
+            ]
+        );
+    }
 }
