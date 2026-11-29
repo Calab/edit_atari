@@ -48,8 +48,30 @@ impl App {
                 origin_x: f.origin_x,
                 origin_y: f.text_top,
             };
-            self.draw_text(&mut grid, f);
-            if f.gutter_w > 0 {
+            if let Some(top) = self.hex {
+                let rows = self.hex_rows(f.layout.text_cols);
+                let text = colors.text;
+                // The offsets are a little dimmer than the bytes.
+                let mix = |a: u8, b: u8| ((u16::from(a) * 3 + u16::from(b)) / 4) as u8;
+                let offset = Color::RGB(
+                    mix(text.r, colors.background.r),
+                    mix(text.g, colors.background.g),
+                    mix(text.b, colors.background.b),
+                );
+                for (r, row) in rows.iter().skip(top).take(f.layout.rows).enumerate() {
+                    let col = f.layout.left_margin;
+                    grid.codes(col, r, &row.codes, text);
+                    if row.address > 0 {
+                        // Draw the offset over again in its own colour.
+                        let n = row.address.min(row.codes.len());
+                        grid.fill(col, r, n, colors.background);
+                        grid.codes(col, r, &row.codes[..n], offset);
+                    }
+                }
+            } else {
+                self.draw_text(&mut grid, f);
+            }
+            if f.gutter_w > 0 && self.hex.is_none() {
                 self.draw_line_numbers(canvas, gutter, f);
             }
         } else {
@@ -393,7 +415,13 @@ impl App {
                 - 1;
             parts.push((format!("{n} selected"), t.text));
         }
-        parts.push((format!("Ln {}, Col {}", cur.line + 1, cur.col + 1), t.text));
+        if self.hex.is_some() {
+            let n = self.hex_len();
+            let bytes = if n == 1 { "byte" } else { "bytes" };
+            parts.push((format!("Hex view: {n} {bytes}"), t.highlight));
+        } else {
+            parts.push((format!("Ln {}, Col {}", cur.line + 1, cur.col + 1), t.text));
+        }
         for ind in self.spec.keyboard.indicators() {
             let label = match ind {
                 "INV" => "Inverse",
@@ -586,6 +614,7 @@ impl App {
              F5  Key click on/off\n\
              F6  Standard / international character set\n\
              F7  CONTROL key on left/right side toggle\n\
+             F8  Hex view of the bytes Save would write (Esc or F8 closes; Print prints it)\n\
              F9  Preferences\n\
              F10  Menus\n\
              \n\

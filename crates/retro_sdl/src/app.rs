@@ -165,6 +165,8 @@ pub struct App {
     /// A file dropped on the window (or chosen from the recent files),
     /// waiting for "Save changes?".
     dropped: Option<Source>,
+    /// The hex view, when shown: the row at its top.
+    pub hex: Option<usize>,
     /// The settings as loaded, so only this window's changes are saved
     /// (other windows may have saved theirs meanwhile).
     config_initial: Config,
@@ -282,6 +284,7 @@ impl App {
             import_name: None,
             pending_case: None,
             dropped: None,
+            hex: None,
             config_initial,
             opened: Vec::new(),
             alt_charset,
@@ -2506,16 +2509,35 @@ impl App {
     pub fn open_print(&mut self) {
         self.close_menu();
         self.overlay = Overlay::None;
-        self.print = Some(PrintPage::new());
+        self.print = Some(PrintPage::new(self.hex.is_some()));
     }
 
     fn print_settings(&self) -> PrintSettings {
         PrintSettings {
             paper: self.config.print_paper,
-            columns: (!self.config.print_fill).then_some(40),
+            columns: (!self.config.print_fill).then_some(if self.hex.is_some() {
+                self.hex_width()
+            } else {
+                40
+            }),
             size: self.config.print_size as f32,
             header: self.config.print_header,
-            line_numbers: self.config.print_line_numbers,
+            line_numbers: self.config.print_line_numbers && self.hex.is_none(),
+        }
+    }
+
+    /// The lines to print: the hex view as on screen if it's open, else
+    /// the document.
+    fn print_lines(&self) -> std::borrow::Cow<'_, [Vec<u8>]> {
+        if self.hex.is_some() {
+            std::borrow::Cow::Owned(
+                self.hex_rows(usize::MAX / 2)
+                    .into_iter()
+                    .map(|r| r.codes)
+                    .collect(),
+            )
+        } else {
+            std::borrow::Cow::Borrowed(self.editor.doc.lines())
         }
     }
 
@@ -2523,7 +2545,7 @@ impl App {
     pub fn print_view(&self) -> print_page::View {
         let s = self.print_settings();
         let l = s.layout();
-        let pages = retro_core::print::page_count(self.editor.doc.lines(), &s);
+        let pages = retro_core::print::page_count(&self.print_lines(), &s);
         let plural = |n: usize, what: &str| {
             if n == 1 {
                 format!("1 {what}")
@@ -2548,6 +2570,14 @@ impl App {
         print_page::View {
             paper: usize::from(self.config.print_paper == Paper::A4),
             width: usize::from(self.config.print_fill),
+            native: format!(
+                "{} characters",
+                if self.hex.is_some() {
+                    self.hex_width()
+                } else {
+                    40
+                }
+            ),
             size: self.config.print_size,
             header: self.config.print_header,
             line_numbers: self.config.print_line_numbers,
@@ -2627,15 +2657,22 @@ impl App {
     /// The document as a PDF with the current print settings.
     fn print_pdf(&self) -> (Vec<u8>, usize) {
         let s = self.print_settings();
-        let lines = self.editor.doc.lines();
+        let lines = self.print_lines();
+        let title = match (self.hex.is_some(), self.hex_range()) {
+            (true, Some((first, last))) => {
+                format!("{} (Hex): ${first:04X}-{last:04X}", self.file_name())
+            }
+            (true, None) => format!("{} (Hex)", self.file_name()),
+            _ => self.file_name(),
+        };
         let pdf = retro_core::print::pdf(
             self.spec.machine.as_ref(),
-            lines,
-            &self.file_name(),
+            &lines,
+            &title,
             self.spec.title,
             &s,
         );
-        (pdf, retro_core::print::page_count(lines, &s))
+        (pdf, retro_core::print::page_count(&lines, &s))
     }
 
     fn save_pdf(&mut self, path: &Path) {
@@ -2956,6 +2993,7 @@ impl App {
         let enabled = match c {
             Undo => self.editor.can_undo(),
             Redo => self.editor.can_redo(),
+            Copy if self.hex.is_some() => true,
             Cut | Copy => self.editor.has_selection(),
             Paste => clipboard.has_clipboard_text(),
             // Only without unsaved changes, which reopening would lose.
@@ -2966,6 +3004,7 @@ impl App {
         let checked = match c {
             ToggleWrap => Some(self.config.wrap == WrapMode::Native),
             ToggleLineNumbers => Some(self.config.line_numbers),
+            ToggleHex => Some(self.hex.is_some()),
             ToggleClick => Some(self.config.key_click),
             ToggleCursorFlash => Some(self.config.cursor_flash),
             ToggleControlAlt => Some(self.config.control_key.alt),
@@ -2991,7 +3030,35 @@ impl App {
         {
             return;
         }
+        // Commands other than a few about the screen close the hex view.
+        if self.hex.is_some()
+            && !matches!(
+                c,
+                ToggleHex
+                    | ZoomIn
+                    | ZoomOut
+                    | ToggleCharset
+                    | Copy
+                    | ToggleWrap
+                    | Quit
+                    | KeyHelp
+                    | FileTypes
+                    | Licensing
+                    | About
+                    | Preferences
+                    | Fonts
+                    | Print
+            )
+        {
+            self.hex = None;
+        }
         match c {
+            ToggleHex => {
+                self.hex = match self.hex {
+                    Some(_) => None,
+                    None => Some(0),
+                };
+            }
             New => self.guard(After::New),
             Open => self.guard(After::Open),
             OpenFromImage => self.guard(After::OpenFromImage),
@@ -3017,6 +3084,20 @@ impl App {
             }
             Redo => {
                 self.editor.redo(layout);
+            }
+            // In the hex view, Copy takes the whole dump as text (one line
+            // to a row), to paste into a document.
+            Copy if self.hex.is_some() => {
+                let lines: Vec<Vec<u8>> = self
+                    .hex_rows(usize::MAX / 2)
+                    .into_iter()
+                    .map(|r| r.codes)
+                    .collect();
+                let s = clipboard::to_text(&lines, self.spec.machine.as_ref());
+                self.message = Some(match ctx.clipboard.set_clipboard_text(&s) {
+                    Ok(()) => format!("Copied the hex view: {} rows", lines.len()),
+                    Err(e) => format!("Clipboard error: {e}"),
+                });
             }
             Cut | Copy => {
                 let text = if c == Cut {
@@ -3441,6 +3522,10 @@ impl App {
             self.image_action(action);
             return false;
         }
+        if self.hex.is_some() && self.hex_key(k, editor_ctrl, alt, ctx.frame) {
+            self.swallow_text = true;
+            return false;
+        }
         // The Find panel takes its own keys; the rest go to its Atari
         // field (if one has the focus) as if typed in the text. The
         // editor's shortcuts still work, Ctrl+A/C/X/V acting on the field.
@@ -3592,6 +3677,7 @@ impl App {
             Keycode::F6 => Some(Command::ToggleCharset),
             Keycode::F5 => Some(Command::ToggleClick),
             Keycode::F7 => Some(Command::ToggleControlSide),
+            Keycode::F8 => Some(Command::ToggleHex),
             Keycode::F9 => {
                 self.open_prefs(Field::WarnOn);
                 return false;
@@ -3813,6 +3899,8 @@ impl App {
     pub fn wheel(&mut self, dy: i32, (x, y): (i32, i32), f: &Frame) {
         if let Some(p) = &mut self.image_page {
             p.wheel(x, y, dy);
+        } else if self.hex.is_some() && self.overlay == Overlay::None {
+            self.hex_scroll(-dy as isize * 3, f);
         } else if self.overlay == Overlay::None {
             self.editor.scroll_by(-dy as isize * 3, &f.layout);
         } else {

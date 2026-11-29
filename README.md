@@ -64,6 +64,9 @@ character set is built in.
 - Imports and exports PC text: UTF-8 for the Atari font, standard Unicode,
   or plain ASCII with `{tags}` (see [File types](#file-types)).
 - Prints with the Atari characters, by way of a PDF (File > Print to PDF).
+- A read-only hex view (View > Hex View, F8) of the bytes Save would write:
+  offsets, the bytes in hex, and each byte as the screen character it would
+  show. Copy takes the whole dump as text, and Print to PDF prints it.
 - Find and Replace, typed in Atari text with the editor's own keys, and
   Go to Line by BASIC or MAC/65 line number or by editor line.
 - Opens and saves tokenized programs from nine Atari languages (seven

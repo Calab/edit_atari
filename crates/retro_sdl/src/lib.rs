@@ -8,6 +8,7 @@ pub mod config;
 mod dialog;
 mod find_page;
 mod fonts_page;
+mod hexview;
 mod image_page;
 mod local_time;
 pub mod menu;
@@ -333,6 +334,10 @@ pub fn run(spec: AppSpec, file: Option<PathBuf>) -> Result<(), String> {
                 }
             }
         }
+    }
+    // Test hook: show the hex view (after any keys).
+    if std::env::var_os("RETRO_EDITOR_HEX").is_some() {
+        app.hex = Some(0);
     }
     // Fonts to use: "standard.fnt" or "standard.fnt,international.fnt".
     if let Ok(list) = std::env::var("RETRO_EDITOR_FONTS") {

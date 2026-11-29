@@ -51,6 +51,8 @@ pub enum Command {
     ToggleControlSide,
     Preferences,
     ToggleCharset,
+    /// The bytes Save would write, as a read-only hex dump.
+    ToggleHex,
     KeyHelp,
     FileTypes,
     Licensing,
@@ -173,6 +175,7 @@ pub fn menus(alt_charset: Option<&'static str>, recent: &[String], images: bool)
     if let Some(label) = alt_charset {
         m[2].items.push(item(label, "F6", ToggleCharset));
     }
+    m[2].items.extend([SEP, item("He&x View", "F8", ToggleHex)]);
     // Find and Go to Line, in the Edit menu only (not the right-click one).
     m[1].items.extend([
         SEP,

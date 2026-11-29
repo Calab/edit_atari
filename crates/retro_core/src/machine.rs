@@ -68,6 +68,13 @@ pub trait Machine {
     /// Code of the blank (space) character.
     fn space(&self) -> u8;
 
+    /// The code whose glyph is the one the screen shows for screen code
+    /// `s` (ignoring bit 7, which is reverse video), for views of what
+    /// bytes written to the screen would look like. Default: `s` itself.
+    fn code_for_screen_code(&self, s: u8) -> u8 {
+        s & 0x7F
+    }
+
     /// Native screen width in characters (40 for both Atari and C64).
     fn screen_columns(&self) -> usize;
 

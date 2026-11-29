@@ -100,6 +100,16 @@ impl Machine for Atari {
         b' '
     }
 
+    /// Screen (internal) codes run $00-$3F punctuation and digits (ATASCII
+    /// $20-$5F), $40-$5F control graphics (ATASCII $00-$1F), $60-$7F as is.
+    fn code_for_screen_code(&self, s: u8) -> u8 {
+        match s & 0x7F {
+            c @ 0x00..=0x3F => c + 0x20,
+            c @ 0x40..=0x5F => c - 0x40,
+            c => c,
+        }
+    }
+
     fn screen_columns(&self) -> usize {
         40
     }
@@ -168,6 +178,21 @@ impl Machine for Atari {
 mod tests {
     use super::*;
     use retro_core::Document;
+
+    #[test]
+    fn screen_codes_map_to_the_atascii_that_draws_them() {
+        let m = Atari::default();
+        // "A" is screen code $21 and ATASCII $41; a heart is $40 and $00;
+        // lower case is the same in both; bit 7 is ignored.
+        assert_eq!(m.code_for_screen_code(0x00), b' ');
+        assert_eq!(m.code_for_screen_code(0x21), b'A');
+        assert_eq!(m.code_for_screen_code(0x40), 0x00);
+        assert_eq!(m.code_for_screen_code(0x61), b'a');
+        assert_eq!(m.code_for_screen_code(0xA1), b'A');
+        // Every screen code maps to a different ATASCII code.
+        let mut seen = std::collections::HashSet::new();
+        assert!((0..128u8).all(|s| seen.insert(m.code_for_screen_code(s))));
+    }
 
     #[test]
     fn tab_follows_atari_stops() {
