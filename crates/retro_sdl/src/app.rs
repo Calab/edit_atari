@@ -1285,6 +1285,16 @@ impl App {
             After::OpenDropped => {
                 if let Some(source) = self.dropped.take() {
                     self.note_folder(source.host());
+                    // A disk image opens the Open from Image panel, with
+                    // that image showing.
+                    if let Source::File(path) = &source
+                        && self.is_disk_image(path)
+                    {
+                        let page = self.new_image_page(image_page::Mode::Open);
+                        self.image_page = Some(page);
+                        self.load_image_page(path.clone());
+                        return;
+                    }
                     self.open_source(source);
                 }
             }
@@ -2031,6 +2041,14 @@ impl App {
             Some(image) => self.load_image_page(image),
             None => self.start_file_job(FileJobKind::ChooseImage),
         }
+    }
+
+    /// Whether the file's name ends in one of the disk image extensions.
+    fn is_disk_image(&self, path: &Path) -> bool {
+        let ext = path.extension().and_then(|e| e.to_str());
+        self.spec.disks.as_ref().is_some_and(|d| {
+            ext.is_some_and(|e| d.extensions().iter().any(|x| x.eq_ignore_ascii_case(e)))
+        })
     }
 
     /// The OS dialog for choosing a disk image.
