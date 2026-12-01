@@ -75,6 +75,8 @@ pub struct View<'a> {
     pub match_case: bool,
     pub match_inverse: bool,
     pub line: &'a str,
+    /// The cursor and selection in `line` (it's all ASCII).
+    pub line_sel: crate::line_edit::Sel,
     pub editor_line: bool,
     /// The last search found nothing: say so in the panel.
     pub not_found: bool,
@@ -293,7 +295,15 @@ impl FindPage {
             Mode::GoTo => {
                 let digits_w = ui.font.measure("0") * 8;
                 ui.font.draw(ui.canvas, lx, text_y(y), LINE, t.text);
-                ui.text_field(Field::LineText, fx, text_y(y), digits_w, v.line);
+                ui.text_field(
+                    Field::LineText,
+                    fx,
+                    text_y(y),
+                    digits_w,
+                    v.line,
+                    v.line_sel.cursor,
+                    v.line_sel.anchor,
+                );
                 let cx = fx + digits_w + pad * 4;
                 let after =
                     ui.checkbox(Field::EditorLine, cx, text_y(y), EDITOR_LINE, v.editor_line);

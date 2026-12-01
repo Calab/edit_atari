@@ -187,15 +187,11 @@ impl<F: Copy + PartialEq> Ui<'_, '_, '_, F> {
         end
     }
 
-    pub fn text_field(&mut self, f: F, x: i32, y: i32, w: i32, text: &str) {
-        self.edit_field(f, x, y, w, text, text.len(), None);
-    }
-
     /// A text field with the cursor at byte `cursor` and, if `anchor` is
     /// another position, the text between them selected. The text
     /// scrolls to keep the cursor in view. (ASCII text only.)
     #[allow(clippy::too_many_arguments)]
-    pub fn edit_field(
+    pub fn text_field(
         &mut self,
         f: F,
         x: i32,

@@ -121,7 +121,7 @@ use crate::config::{self, Config, ControlKey, DirMode};
 use crate::find_page::{self, FindPage};
 use crate::fonts_page::{self, FontsPage};
 use crate::image_page::{self, ImagePage};
-use crate::line_edit::{Clip, Keys};
+use crate::line_edit::{self, Clip, Keys, Rules, Sel};
 use crate::local_time;
 use crate::menu::{self, Command, Geometry, ItemState, Menu, MenuState};
 use crate::new_image::NewImagePopup;
@@ -204,6 +204,10 @@ pub struct App {
     match_case: bool,
     match_inverse: bool,
     line_text: String,
+    /// The cursor and selection in the Go to Line box.
+    line_sel: Sel,
+    /// The same for the default folder box in Preferences (in characters).
+    dir_sel: Sel,
     /// Lines in capitals, waiting for an answer in the Import dialog.
     pending_case: Option<Vec<Vec<u8>>>,
     /// The format the document was read in (see `retro_core::format`).
@@ -314,6 +318,8 @@ impl App {
             match_case: false,
             match_inverse: false,
             line_text: String::new(),
+            line_sel: Sel::default(),
+            dir_sel: Sel::default(),
             format,
             pending_save: None,
             message: None,
@@ -1023,6 +1029,7 @@ impl App {
             (FileJobKind::SamplesFolder, Some(dir)) => self.copy_samples(&dir),
             (FileJobKind::Folder, Some(dir)) => {
                 self.config.default_dir = dir.to_string_lossy().into_owned();
+                self.dir_sel = Sel::at_end(self.config.default_dir.chars().count());
                 self.config.dir_mode = DirMode::Fixed;
             }
             (FileJobKind::SaveAs { then }, Some(path)) => self.save_as_to(path, then),
@@ -1897,6 +1904,7 @@ impl App {
     fn open_goto(&mut self) {
         self.close_menu();
         self.line_text.clear();
+        self.line_sel = Sel::default();
         self.find = Some(FindPage::new(
             find_page::Mode::GoTo,
             find_page::Field::LineText,
@@ -2054,9 +2062,6 @@ impl App {
             },
             // In the Atari fields Esc is the Atari Esc key, as in the text.
             Keycode::ESCAPE if !f.is_atari() => self.close_find(),
-            Keycode::BACKSPACE if f == F::LineText => {
-                self.line_text.pop();
-            }
             Keycode::SPACE if !f.is_text() => {
                 self.find_apply(f, Op::Toggle, layout);
                 self.find_apply(f, Op::Press, layout);
@@ -2107,8 +2112,20 @@ impl App {
 
     /// Text typed in the Go to Line field (digits only).
     fn line_text_input(&mut self, text: &str) {
-        self.line_text
-            .extend(text.chars().filter(char::is_ascii_digit));
+        insert_string(&mut self.line_text, &mut self.line_sel, text, &digit, 9);
+    }
+
+    /// An editing key in the Go to Line box. Whether it was one.
+    fn line_text_key(&mut self, k: Keycode, keys: Keys, clipboard: &ClipboardUtil) -> bool {
+        edit_string(
+            &mut self.line_text,
+            &mut self.line_sel,
+            k,
+            keys,
+            clipboard,
+            &digit,
+            9,
+        )
     }
 
     /// The values the panel shows.
@@ -2117,6 +2134,7 @@ impl App {
             match_case: self.match_case,
             match_inverse: self.match_inverse,
             line: &self.line_text,
+            line_sel: self.line_sel,
             editor_line: self.config.goto_editor_line,
             not_found: self
                 .message
@@ -2949,6 +2967,7 @@ impl App {
         let mut p = Prefs::new(self.spec.colors.is_some());
         p.focus_on(focus);
         self.prefs = Some(p);
+        self.dir_sel = Sel::at_end(self.config.default_dir.chars().count());
     }
 
     fn close_prefs(&mut self) {
@@ -2978,6 +2997,14 @@ impl App {
             warn_col: self.config.line_warning,
             dir_fixed: self.config.dir_mode == DirMode::Fixed,
             dir_path: &self.config.default_dir,
+            dir_sel: {
+                // The selection is in characters; the box wants bytes.
+                let at = |n: usize| char_to_byte(&self.config.default_dir, n);
+                Sel {
+                    cursor: at(self.dir_sel.cursor),
+                    anchor: self.dir_sel.anchor.map(at),
+                }
+            },
             save_on_exit: self.config.save_on_exit,
             colors: self
                 .spec
@@ -3129,11 +3156,26 @@ impl App {
 
     /// A key pressed while Preferences is open. Returns true if the key was
     /// used up (so the text it types should be ignored).
-    fn prefs_key(&mut self, k: Keycode, shift: bool) -> bool {
+    fn prefs_key(&mut self, k: Keycode, keys: Keys, clipboard: &ClipboardUtil) -> bool {
+        let shift = keys.shift;
         let Some(p) = &mut self.prefs else {
             return false;
         };
         let f = p.focused();
+        if f == Field::DirPath
+            && edit_string(
+                &mut self.config.default_dir,
+                &mut self.dir_sel,
+                k,
+                keys,
+                clipboard,
+                &path_char,
+                PATH_MAX,
+            )
+        {
+            self.config.dir_mode = DirMode::Fixed;
+            return true;
+        }
         let text_field = matches!(f, Field::DirPath | Field::WarnCol | Field::AttractMin);
         match k {
             Keycode::TAB => p.move_focus(if shift { -1 } else { 1 }),
@@ -3181,9 +3223,6 @@ impl App {
                 }
             }
             Keycode::BACKSPACE => match f {
-                Field::DirPath => {
-                    self.config.default_dir.pop();
-                }
                 Field::WarnCol => self.config.line_warning /= 10,
                 Field::AttractMin => self.config.attract_minutes /= 10,
                 _ => {}
@@ -3198,7 +3237,13 @@ impl App {
         let Some(p) = &self.prefs else { return };
         match p.focused() {
             Field::DirPath => {
-                self.config.default_dir.push_str(text);
+                insert_string(
+                    &mut self.config.default_dir,
+                    &mut self.dir_sel,
+                    text,
+                    &path_char,
+                    PATH_MAX,
+                );
                 self.config.dir_mode = DirMode::Fixed;
             }
             Field::AttractMin => {
@@ -3766,7 +3811,12 @@ impl App {
         }
 
         if self.prefs.is_some() {
-            self.swallow_text = self.prefs_key(k, shift);
+            let keys = Keys {
+                shift,
+                ctrl: editor_ctrl,
+                option: alt,
+            };
+            self.swallow_text = self.prefs_key(k, keys, ctx.clipboard) || editor_ctrl;
             return false;
         }
         if self.print.is_some() {
@@ -3826,6 +3876,17 @@ impl App {
                 } {
                     e.apply(action, &field_layout, machine, shift);
                 }
+                self.swallow_text = true;
+                return false;
+            }
+            let keys = Keys {
+                shift,
+                ctrl: editor_ctrl,
+                option: alt,
+            };
+            if p.focused() == find_page::Field::LineText
+                && self.line_text_key(k, keys, ctx.clipboard)
+            {
                 self.swallow_text = true;
                 return false;
             }
@@ -4223,6 +4284,68 @@ fn numpad_navigation(k: Keycode) -> Option<Keycode> {
 
 /// Write to a temporary file next to `path`, then rename over it, so a
 /// failed write never leaves a half-written file.
+/// The longest folder path typed in Preferences.
+const PATH_MAX: usize = 1024;
+
+/// A digit, for the Go to Line box.
+fn digit(c: char) -> Option<char> {
+    c.is_ascii_digit().then_some(c)
+}
+
+/// A character of a folder path (anything but control characters).
+fn path_char(c: char) -> Option<char> {
+    (!c.is_control()).then_some(c)
+}
+
+/// The byte offset of character `n` in `text` (or its end).
+fn char_to_byte(text: &str, n: usize) -> usize {
+    text.char_indices().nth(n).map_or(text.len(), |(i, _)| i)
+}
+
+/// An editing key in a plain text box (`text`, the cursor and selection
+/// counted in characters), with the system clipboard. Whether the box
+/// used the key.
+fn edit_string(
+    text: &mut String,
+    sel: &mut Sel,
+    k: Keycode,
+    keys: Keys,
+    clipboard: &ClipboardUtil,
+    filter: &dyn Fn(char) -> Option<char>,
+    max: usize,
+) -> bool {
+    let mut chars: Vec<char> = text.chars().collect();
+    let mut clip = Clip::<char>::default();
+    if keys.ctrl && k == Keycode::V {
+        clip.paste = clipboard
+            .clipboard_text()
+            .ok()
+            .map(|t| t.lines().next().unwrap_or("").chars().collect());
+    }
+    let used = line_edit::key(&mut chars, sel, k, keys, &mut clip, &Rules { filter, max });
+    if let Some(copied) = clip.copied {
+        let _ = clipboard.set_clipboard_text(&copied.into_iter().collect::<String>());
+    }
+    if used {
+        *text = chars.into_iter().collect();
+    }
+    used
+}
+
+/// Type `typed` into a plain text box.
+fn insert_string(
+    text: &mut String,
+    sel: &mut Sel,
+    typed: &str,
+    filter: &dyn Fn(char) -> Option<char>,
+    max: usize,
+) {
+    let mut chars: Vec<char> = text.chars().collect();
+    let typed: Vec<char> = typed.chars().collect();
+    line_edit::insert(&mut chars, sel, &typed, &Rules { filter, max });
+    *text = chars.into_iter().collect();
+}
+
 /// The word (or, with ⌘ on a Mac, line) movement for an arrow key with
 /// the editor's modifier: Ctrl+Left/Right by words on Windows and Linux;
 /// on a Mac Option+Left/Right by words and ⌘Left/Right to the line's ends.

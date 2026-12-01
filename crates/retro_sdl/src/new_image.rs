@@ -529,7 +529,7 @@ impl NewImagePopup {
                 let sw = ui.font.measure("000000") + pad * 2;
                 let digits = String::from_utf8_lossy(&self.sectors);
                 let sel = self.sectors_sel;
-                ui.edit_field(
+                ui.text_field(
                     Field::Sectors,
                     fx,
                     text_y(y),
@@ -612,7 +612,7 @@ impl NewImagePopup {
                 Some(_) => (self.base_name(), self.file_sel),
                 None => (self.base_name(), Sel::at_end(self.base_name().len())),
             };
-            ui.edit_field(
+            ui.text_field(
                 Field::File,
                 fx,
                 text_y(y),

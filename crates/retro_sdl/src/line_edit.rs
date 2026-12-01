@@ -2,9 +2,11 @@
 //! and so on): the cursor, a selection, Shift with the movement keys,
 //! moving and deleting by words, and Ctrl+A / C / X / V.
 //!
-//! The text is a byte string in the machine's codes. A box keeps its text
-//! and a [`Sel`]; [`key`] and [`insert`] change them. The clipboard is
-//! passed in a [`Clip`], so this code needs no window.
+//! The text is a list of units: bytes (`u8`) in the machine's codes for the
+//! boxes that hold Atari names, or characters (`char`) for plain text such
+//! as a folder path. A box keeps its text and a [`Sel`]; [`key`] and
+//! [`insert`] change them. The clipboard is passed in a [`Clip`], so this
+//! code needs no window.
 
 use sdl2::keyboard::Keycode as K;
 use sdl2::pixels::Color;
@@ -24,13 +26,40 @@ pub struct Keys {
     pub option: bool,
 }
 
+/// One unit of text: a byte of machine code, or a character.
+pub trait Unit: Copy {
+    /// Part of a word, for moving and deleting by words.
+    fn is_word(self) -> bool;
+}
+
+impl Unit for u8 {
+    fn is_word(self) -> bool {
+        self.is_ascii_alphanumeric()
+    }
+}
+
+impl Unit for char {
+    fn is_word(self) -> bool {
+        self.is_alphanumeric()
+    }
+}
+
 /// The clipboard, for one key press: `paste` is filled in by the caller
-/// (text already in machine codes) when the key is Ctrl+V; `copied` is
+/// (text already in the box's units) when the key is Ctrl+V; `copied` is
 /// set by a Ctrl+C or Ctrl+X, for the caller to put on the clipboard.
-#[derive(Debug, Default)]
-pub struct Clip {
-    pub paste: Option<Vec<u8>>,
-    pub copied: Option<Vec<u8>>,
+#[derive(Debug)]
+pub struct Clip<T = u8> {
+    pub paste: Option<Vec<T>>,
+    pub copied: Option<Vec<T>>,
+}
+
+impl<T> Default for Clip<T> {
+    fn default() -> Self {
+        Self {
+            paste: None,
+            copied: None,
+        }
+    }
 }
 
 /// Where the cursor is, and the other end of the selection (if there is
@@ -60,39 +89,35 @@ impl Sel {
 
 /// What a box accepts: the code a typed or pasted one becomes (`None`:
 /// not allowed) and the longest text.
-pub struct Rules<'a> {
-    pub filter: &'a dyn Fn(u8) -> Option<u8>,
+pub struct Rules<'a, T = u8> {
+    pub filter: &'a dyn Fn(T) -> Option<T>,
     pub max: usize,
 }
 
-fn is_word(c: u8) -> bool {
-    c.is_ascii_alphanumeric()
-}
-
 /// The start of the word before `pos` (or of the one `pos` is in).
-fn word_left(text: &[u8], mut pos: usize) -> usize {
-    while pos > 0 && !is_word(text[pos - 1]) {
+fn word_left<T: Unit>(text: &[T], mut pos: usize) -> usize {
+    while pos > 0 && !text[pos - 1].is_word() {
         pos -= 1;
     }
-    while pos > 0 && is_word(text[pos - 1]) {
+    while pos > 0 && text[pos - 1].is_word() {
         pos -= 1;
     }
     pos
 }
 
 /// The start of the word after `pos`: past this word and what follows it.
-fn word_right(text: &[u8], mut pos: usize) -> usize {
-    while pos < text.len() && is_word(text[pos]) {
+fn word_right<T: Unit>(text: &[T], mut pos: usize) -> usize {
+    while pos < text.len() && text[pos].is_word() {
         pos += 1;
     }
-    while pos < text.len() && !is_word(text[pos]) {
+    while pos < text.len() && !text[pos].is_word() {
         pos += 1;
     }
     pos
 }
 
 /// Delete the selection, if there is one. Whether there was.
-fn delete_selection(text: &mut Vec<u8>, sel: &mut Sel) -> bool {
+fn delete_selection<T>(text: &mut Vec<T>, sel: &mut Sel) -> bool {
     let Some((lo, hi)) = sel.range() else {
         sel.anchor = None;
         return false;
@@ -104,8 +129,8 @@ fn delete_selection(text: &mut Vec<u8>, sel: &mut Sel) -> bool {
 
 /// Type or paste `codes`: they replace the selection, and the ones the
 /// rules refuse (or that won't fit) are left out.
-pub fn insert(text: &mut Vec<u8>, sel: &mut Sel, codes: &[u8], rules: &Rules) {
-    let codes: Vec<u8> = codes.iter().filter_map(|&c| (rules.filter)(c)).collect();
+pub fn insert<T: Unit>(text: &mut Vec<T>, sel: &mut Sel, codes: &[T], rules: &Rules<T>) {
+    let codes: Vec<T> = codes.iter().filter_map(|&c| (rules.filter)(c)).collect();
     if codes.is_empty() {
         return;
     }
@@ -121,13 +146,13 @@ pub fn insert(text: &mut Vec<u8>, sel: &mut Sel, codes: &[u8], rules: &Rules) {
 }
 
 /// An editing key. Whether the box used it.
-pub fn key(
-    text: &mut Vec<u8>,
+pub fn key<T: Unit>(
+    text: &mut Vec<T>,
     sel: &mut Sel,
     k: K,
     keys: Keys,
-    clip: &mut Clip,
-    rules: &Rules,
+    clip: &mut Clip<T>,
+    rules: &Rules<T>,
 ) -> bool {
     let mac = cfg!(target_os = "macos");
     sel.cursor = sel.cursor.min(text.len());
@@ -352,7 +377,7 @@ mod tests {
     #[test]
     fn typing_replaces_the_selection_and_obeys_the_rules() {
         let digits = Rules {
-            filter: &|c| c.is_ascii_digit().then_some(c),
+            filter: &|c: u8| c.is_ascii_digit().then_some(c),
             max: 5,
         };
         let mut t = b"12345".to_vec();

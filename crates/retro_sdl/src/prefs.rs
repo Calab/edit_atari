@@ -89,6 +89,8 @@ pub struct View<'a> {
     pub warn_col: usize,
     pub dir_fixed: bool,
     pub dir_path: &'a str,
+    /// The cursor and selection in `dir_path`, as byte offsets.
+    pub dir_sel: crate::line_edit::Sel,
     pub save_on_exit: bool,
     pub colors: Option<ColorView>,
     pub attract_on: bool,
@@ -284,7 +286,15 @@ impl Prefs {
                 Row::DirPath => {
                     let bw = ui.font.measure("Browse...") + pad * 4;
                     let fw = x0 + w - pad * 4 - cx - bw - pad * 2;
-                    ui.text_field(Field::DirPath, cx, y, fw, v.dir_path);
+                    ui.text_field(
+                        Field::DirPath,
+                        cx,
+                        y,
+                        fw,
+                        v.dir_path,
+                        v.dir_sel.cursor,
+                        v.dir_sel.anchor,
+                    );
                     ui.button(Field::Browse, cx + fw + pad * 2, y, "Browse...");
                 }
                 Row::Save => {
