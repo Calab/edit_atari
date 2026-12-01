@@ -2,7 +2,9 @@ name: Build
 
 # Every push builds and tests on Linux, Windows and macOS (Apple Silicon
 # and Intel). Pushing a tag such as v1.0.0 also publishes a GitHub Release
-# with the four packages attached.
+# with the packages attached: a .tar.gz, .zip and .zip to unpack, and an
+# installer for each: .deb (Linux), Inno Setup .exe (Windows) and .dmg
+# (both Macs). There is no Snap: its sandbox blocks network drives.
 
 on:
   push:
@@ -87,11 +89,21 @@ jobs:
               # tar keeps the programs executable.
               tar czf "$dir.tar.gz" "$dir"
               echo "PACKAGE=$dir.tar.gz" >> "$GITHUB_ENV"
+              packaging/linux/build-deb.sh "$version" target/release/atari_editor \
+                "$dir.deb" "${{ github.server_url }}/${{ github.repository }}"
+              echo "INSTALLER=$dir.deb" >> "$GITHUB_ENV"
               ;;
             Windows)
               cp target/release/atari_editor.exe assets/icons/atari_editor.ico "$dir/"
               7z a -tzip "$dir.zip" "$dir" > /dev/null
               echo "PACKAGE=$dir.zip" >> "$GITHUB_ENV"
+              # Inno Setup is already on the runner.
+              iscc "//DAppVersion=$version" "//DStageDir=$(cygpath -w "$PWD/$dir")" \
+                "//DAppURL=${{ github.server_url }}/${{ github.repository }}" \
+                packaging/windows/atari_editor.iss
+              mv "packaging/windows/atari_editor-$version-windows-x86_64-setup.exe" \
+                "$dir-setup.exe"
+              echo "INSTALLER=$dir-setup.exe" >> "$GITHUB_ENV"
               ;;
             macOS)
               app="$dir/Edit Atari.app/Contents"
@@ -108,6 +120,14 @@ jobs:
               codesign --force --deep --sign - "$dir/Edit Atari.app"
               ditto -c -k --keepParent "$dir" "$dir.zip"
               echo "PACKAGE=$dir.zip" >> "$GITHUB_ENV"
+              # Disk image: the app, a shortcut to Applications to drag it
+              # onto, and the fonts folder.
+              dmg=$(mktemp -d)
+              cp -R "$dir/Edit Atari.app" "$dir/fonts" "$dir/LICENSE" "$dmg/"
+              ln -s /Applications "$dmg/Applications"
+              hdiutil create -volname "Edit Atari" -srcfolder "$dmg" \
+                -ov -format UDZO "$dir.dmg"
+              echo "INSTALLER=$dir.dmg" >> "$GITHUB_ENV"
               ;;
           esac
 
@@ -116,6 +136,11 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           path: ${{ env.PACKAGE }}
+          archive: false
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.INSTALLER }}
           archive: false
 
   release:
@@ -129,7 +154,7 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-          # Keep the .zip packages as they are.
+          # Keep the packages and installers as they are.
           skip-decompress: true
 
       - uses: softprops/action-gh-release@v3

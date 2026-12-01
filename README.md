@@ -298,24 +298,38 @@ that other programs can use too.
 Download the package for your computer from the
 [Releases](https://github.com/Calab/edit_atari/releases) page:
 
-| Package                                      | For                                                    |
-|----------------------------------------------|--------------------------------------------------------|
-| `atari_editor-1.5.0-windows-x86_64.zip`      | Windows 10 and 11                                      |
-| `atari_editor-1.5.0-macos-apple-silicon.zip` | Macs with M1 or later chips, macOS 11 or later         |
-| `atari_editor-1.5.0-macos-intel.zip`         | Older Macs with Intel processors, macOS 10.13 or later |
-| `atari_editor-1.5.0-linux-x86_64.tar.gz`     | 64-bit Linux                                           |
+| Package                                               | For                                                    |
+|-------------------------------------------------------|--------------------------------------------------------|
+| `atari_editor-1.5.0-windows-x86_64-setup.exe`         | Windows 10 and 11: installer                           |
+| `atari_editor-1.5.0-windows-x86_64.zip`               | Windows 10 and 11: unzip and run, nothing installed    |
+| `atari_editor-1.5.0-macos-apple-silicon.dmg`          | Macs with M1 or later chips, macOS 11 or later         |
+| `atari_editor-1.5.0-macos-intel.dmg`                  | Older Macs with Intel processors, macOS 10.13 or later |
+| `atari_editor-1.5.0-linux-x86_64.deb`                 | 64-bit Debian, Ubuntu, Mint and the like: installer    |
+| `atari_editor-1.5.0-linux-x86_64.tar.gz`              | Any 64-bit Linux: unpack and run `install.sh`          |
 
-- **Windows**: unzip it anywhere and run `atari_editor.exe`. To make a
-  shortcut, right-click it and choose *Create shortcut* (or *Pin to Start*).
-  The program isn't signed, so the first time Windows SmartScreen may say
-  it "protected your PC": choose *More info*, then *Run anyway*.
-- **macOS**: unzip it and drag *Edit Atari* to Applications. The app
+(The Mac `.zip` packages are there too, for anyone who prefers them.)
+
+- **Windows**: run the setup program and follow the steps. It adds *Edit
+  Atari* to the Start menu (and, if you ask, the desktop), and can be
+  removed in Settings > Apps. Or unzip the `.zip` anywhere and run
+  `atari_editor.exe`. The program isn't signed, so the first time Windows
+  SmartScreen may say it "protected your PC": choose *More info*, then
+  *Run anyway*.
+- **macOS**: open the `.dmg` and drag *Edit Atari* to Applications. The app
   isn't notarized by Apple, so the first time macOS refuses to open it:
   open *System Settings > Privacy & Security*, scroll down and click
   *Open Anyway* (on older macOS, right-click the app and choose *Open*).
-- **Linux**: unpack it and run `./install.sh` in its folder. That puts the
-  program in `~/.local/bin` and adds *Edit Atari* to your applications
-  menu with its icon. Or just run `./atari_editor` from the folder.
+- **Linux, `.deb`**: double-click it, or run
+  `sudo apt install ./atari_editor-1.5.0-linux-x86_64.deb`. *Edit Atari*
+  appears in the applications menu; `sudo apt remove atari-editor`
+  removes it. It also installs the EightBit Atari font for all programs.
+- **Linux, `.tar.gz`**: unpack it and run `./install.sh` in its folder.
+  That puts the program in `~/.local/bin` and adds *Edit Atari* to your
+  applications menu with its icon. Or just run `./atari_editor` from the
+  folder.
+
+There is no Snap package: Snaps can't reach network drives or folders
+outside your home folder, which Atari files often live on.
 
 Each package also has the `fonts` folder with the EightBit Atari font.
 Install it (double-click it on Windows or macOS; copy it to
@@ -372,7 +386,7 @@ choose a file" in the Run and Debug view.
 | `apps/atari_editor` | The Atari editor program, and its disk images (through the atari-disk library)            |
 | `tools/fontgen`     | Converts the pixel TrueType font into the built-in 8x8 character set, and makes the icons |
 | `assets/`           | Fonts and program icons                                                                   |
-| `packaging/`        | Release extras: Linux menu entry and installer, macOS app details                         |
+| `packaging/`        | Release extras: Linux menu entry, .deb and installer, Windows Inno Setup script, macOS app details                         |
 | `docs/`             | Design notes and tokenized-language references                                            |
 
 The machine-specific parts sit behind the `Machine`, `KeyboardRules` and
