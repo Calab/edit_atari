@@ -3909,6 +3909,18 @@ impl App {
                 self.swallow_text = true;
                 return false;
             }
+            // Shift+Delete cuts, Shift+Insert pastes, Ctrl+Insert copies.
+            let old_clip = match k {
+                Keycode::DELETE if shift && !editor_ctrl => Some(Keycode::X),
+                Keycode::INSERT if shift && !editor_ctrl => Some(Keycode::V),
+                Keycode::INSERT if editor_ctrl && !shift => Some(Keycode::C),
+                _ => None,
+            };
+            if let Some(ck) = old_clip.filter(|_| in_field && !atari_ctrl) {
+                self.field_clipboard(ck, ctx.clipboard);
+                self.swallow_text = true;
+                return false;
+            }
             if editor_ctrl {
                 if in_field && matches!(k, Keycode::A | Keycode::C | Keycode::X | Keycode::V) {
                     self.field_clipboard(k, ctx.clipboard);
