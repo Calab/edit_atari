@@ -156,6 +156,7 @@ impl FontsPage {
             focus: self.focused(),
             hits: &mut self.hits,
             rings: Vec::new(),
+            edges: Vec::new(),
             in_row: |f| f != Field::Close,
         };
         let lx = x0 + pad * 4;

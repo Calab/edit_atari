@@ -116,6 +116,58 @@ fn word_right<T: Unit>(text: &[T], mut pos: usize) -> usize {
     pos
 }
 
+/// Where each character boundary of a box fell when it was last drawn:
+/// (offset in the text, x in pixels). A click picks the nearest.
+#[derive(Debug, Clone, Default)]
+pub struct Edges(Vec<(usize, i32)>);
+
+impl Edges {
+    pub fn new(v: Vec<(usize, i32)>) -> Self {
+        Self(v)
+    }
+
+    /// The offset of the boundary nearest to pixel `x`, if any was drawn.
+    pub fn at(&self, x: i32) -> Option<usize> {
+        self.0
+            .iter()
+            .min_by_key(|(_, ex)| (ex - x).abs())
+            .map(|&(offset, _)| offset)
+    }
+}
+
+/// The boundaries of `len` characters `cell` pixels wide, from `x`.
+pub fn cell_edges(x: i32, cell: i32, len: usize) -> Edges {
+    Edges((0..=len).map(|i| (i, x + i as i32 * cell)).collect())
+}
+
+/// A mouse click at character boundary `at`: the cursor goes there; with
+/// Shift the selection stretches to it; a double click selects the word
+/// (or the run of marks) there.
+pub fn click<T: Unit>(text: &[T], sel: &mut Sel, at: usize, shift: bool, double: bool) {
+    let at = at.min(text.len());
+    if double && !text.is_empty() {
+        let i = at.min(text.len() - 1);
+        let class = text[i].is_word();
+        let mut lo = i;
+        while lo > 0 && text[lo - 1].is_word() == class {
+            lo -= 1;
+        }
+        let mut hi = i + 1;
+        while hi < text.len() && text[hi].is_word() == class {
+            hi += 1;
+        }
+        *sel = Sel {
+            cursor: hi,
+            anchor: Some(lo),
+        };
+    } else if shift {
+        sel.anchor.get_or_insert(sel.cursor.min(text.len()));
+        sel.cursor = at;
+    } else {
+        *sel = Sel::at_end(at);
+    }
+}
+
 /// Delete the selection, if there is one. Whether there was.
 fn delete_selection<T>(text: &mut Vec<T>, sel: &mut Sel) -> bool {
     let Some((lo, hi)) = sel.range() else {
@@ -350,6 +402,27 @@ mod tests {
         assert_eq!(t, "ONE ");
         let (t, _, _) = run("ONE TWO", 0, &[(K::DELETE, WORD)]);
         assert_eq!(t, "TWO");
+    }
+
+    #[test]
+    fn clicks() {
+        let mut sel = Sel::at_end(0);
+        let text = b"ONE TWO.THREE";
+        click(text, &mut sel, 5, false, false);
+        assert_eq!(sel, Sel::at_end(5));
+        click(text, &mut sel, 11, true, false);
+        assert_eq!(sel.range(), Some((5, 11)));
+        click(text, &mut sel, 5, false, true);
+        assert_eq!(sel.range(), Some((4, 7)));
+        click(text, &mut sel, 7, false, true);
+        assert_eq!(sel.range(), Some((7, 8)));
+        // A click past the end goes to the end.
+        click(text, &mut sel, 99, false, false);
+        assert_eq!(sel, Sel::at_end(13));
+        let edges = cell_edges(10, 8, 3);
+        assert_eq!(edges.at(25), Some(2));
+        assert_eq!(edges.at(500), Some(3));
+        assert_eq!(edges.at(-40), Some(0));
     }
 
     #[test]

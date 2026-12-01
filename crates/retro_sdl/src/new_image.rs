@@ -11,7 +11,7 @@ use sdl2::rect::Rect;
 use sdl2::render::{BlendMode, Canvas, Texture};
 use sdl2::video::Window;
 
-use crate::line_edit::{self, Clip, Keys, Rules, Sel};
+use crate::line_edit::{self, Clip, Edges, Keys, Rules, Sel};
 use crate::menu::THEME;
 use crate::render::Grid;
 use crate::ui_font::UiFont;
@@ -83,6 +83,8 @@ pub struct NewImagePopup {
     /// Why the last Create failed.
     pub error: Option<String>,
     hits: Vec<(Rect, Field, Op)>,
+    /// Where the text boxes' characters fell at the last draw, for clicks.
+    edges: Vec<(Field, Edges)>,
 }
 
 impl NewImagePopup {
@@ -124,6 +126,7 @@ impl NewImagePopup {
             focus: Field::System,
             error: None,
             hits: Vec::new(),
+            edges: Vec::new(),
         }
     }
 
@@ -403,11 +406,23 @@ impl NewImagePopup {
         Action::None
     }
 
-    pub fn click(&mut self, x: i32, y: i32) -> Action {
+    pub fn click(&mut self, x: i32, y: i32, shift: bool, double: bool) -> Action {
         let Some(&(_, f, op)) = self.hits.iter().find(|(r, ..)| r.contains_point((x, y))) else {
             return Action::None;
         };
         self.focus = f;
+        if op == Op::Focus && self.wants_text() {
+            // A text box: the cursor goes where it was clicked.
+            let at = self
+                .edges
+                .iter()
+                .find(|(g, _)| *g == f)
+                .and_then(|(_, e)| e.at(x));
+            if let (Some(at), Some((text, sel, _))) = (at, self.text_box(f)) {
+                line_edit::click(text, sel, at, shift, double);
+            }
+            return Action::None;
+        }
         match (f, op) {
             (Field::Create, _) => Action::Create,
             (Field::Cancel, _) => Action::Cancel,
@@ -508,6 +523,7 @@ impl NewImagePopup {
                 focus: self.focus,
                 hits: &mut hits,
                 rings: Vec::new(),
+                edges: Vec::new(),
                 in_row: |_| false,
             };
             ui.font.draw(ui.canvas, lx, text_y(y), "DOS:", t.text);
@@ -576,6 +592,10 @@ impl NewImagePopup {
                 ui.field_box(Field::Volume, r);
                 let gx = fx + pad;
                 let gy = r.y() + pad / 2;
+                ui.edges.push((
+                    Field::Volume,
+                    line_edit::cell_edges(gx, cell, self.volume.len()),
+                ));
                 glyphs = line_edit::mark_glyphs(
                     ui.canvas,
                     (gx, gy),
@@ -638,6 +658,7 @@ impl NewImagePopup {
                 ui.button_w(f, bx, by, bw, label);
                 bx -= pad * 2;
             }
+            self.edges = std::mem::take(&mut ui.edges);
             ui.draw_focus();
         }
         self.hits = hits;

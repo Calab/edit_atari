@@ -182,6 +182,7 @@ impl PrintPage {
             focus: self.focused(),
             hits: &mut self.hits,
             rings: Vec::new(),
+            edges: Vec::new(),
             in_row: |_| false,
         };
         let lx = x0 + pad * 4;

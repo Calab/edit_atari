@@ -33,6 +33,8 @@ pub struct Ui<'a, 'c, 't, F> {
     pub hits: &'a mut Vec<(Rect, F, Op)>,
     /// Each control's outline, for the focus ring.
     pub rings: Vec<(F, Rect)>,
+    /// Where each text field's character boundaries fell, for clicks.
+    pub edges: Vec<(F, crate::line_edit::Edges)>,
     /// Buttons that sit in a row of the form (a line high), rather than at
     /// the bottom.
     pub in_row: fn(F) -> bool,
@@ -246,6 +248,18 @@ impl<F: Copy + PartialEq> Ui<'_, '_, '_, F> {
             let cx = ox + self.font.measure(&text[skip..cursor]) + 1;
             let _ = self.canvas.draw_line((cx, y + 2), (cx, y + self.lh - 3));
         }
+        // Where a click would put the cursor.
+        let mut bounds = Vec::new();
+        let mut b = skip;
+        loop {
+            let ex = ox + self.font.measure(&text[skip..b]);
+            bounds.push((b, ex));
+            if ex > r.right() || b >= text.len() {
+                break;
+            }
+            b += text[b..].chars().next().map_or(1, char::len_utf8);
+        }
+        self.edges.push((f, crate::line_edit::Edges::new(bounds)));
         self.canvas.set_clip_rect(None);
         self.hits.push((r, f, Op::Focus));
         self.ring(f, x, y, x + w);

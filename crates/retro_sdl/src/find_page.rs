@@ -92,6 +92,8 @@ pub struct FindPage {
     /// character cell size, from the last draw.
     pub fields: Vec<(Field, Rect)>,
     pub cell: i32,
+    /// Where the Go to Line box's characters fell, for clicks.
+    edges: Vec<(Field, crate::line_edit::Edges)>,
     /// Whether keys go to the panel. A click in the text gives them back
     /// to the document (the panel stays open); a click on the panel, or
     /// Find again, takes them.
@@ -120,6 +122,7 @@ impl FindPage {
             area: Rect::new(0, 0, 1, 1),
             fields: Vec::new(),
             cell: 16,
+            edges: Vec::new(),
             active: true,
         };
         p.focus_on(focus);
@@ -137,6 +140,14 @@ impl FindPage {
     pub fn move_focus(&mut self, dir: isize) {
         let n = order(self.mode).len() as isize;
         self.focus = (self.focus as isize + dir).rem_euclid(n) as usize;
+    }
+
+    /// The offset in `field`'s text nearest pixel `x`, from the last draw.
+    pub fn text_offset(&self, field: Field, x: i32) -> Option<usize> {
+        self.edges
+            .iter()
+            .find(|(f, _)| *f == field)
+            .and_then(|(_, e)| e.at(x))
     }
 
     pub fn hit(&self, x: i32, y: i32) -> Option<(Field, Op)> {
@@ -233,6 +244,7 @@ impl FindPage {
             focus: self.focused(),
             hits: &mut self.hits,
             rings: Vec::new(),
+            edges: Vec::new(),
             in_row: |_| true,
         };
         let lx = x0 + pad * 3;
@@ -315,6 +327,7 @@ impl FindPage {
             }
         }
         if self.active {
+            self.edges = std::mem::take(&mut ui.edges);
             ui.draw_focus();
         }
     }

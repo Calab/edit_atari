@@ -15,7 +15,7 @@ use sdl2::rect::Rect;
 use sdl2::render::{BlendMode, Canvas, Texture};
 use sdl2::video::Window;
 
-use crate::line_edit::{self, Clip, Keys, Rules, Sel};
+use crate::line_edit::{self, Clip, Edges, Keys, Rules, Sel};
 use crate::menu::THEME;
 use crate::new_image::{self, NewImagePopup};
 use crate::render::Grid;
@@ -102,6 +102,9 @@ pub enum Action {
 pub struct NewDirPopup {
     pub name: Vec<u8>,
     sel: Sel,
+    /// The name box and where its characters fell at the last draw.
+    field: Rect,
+    edges: Edges,
     pub error: Option<String>,
     /// Renaming (not creating): the entry's present name.
     pub rename_of: Option<Vec<u8>>,
@@ -159,6 +162,8 @@ pub struct ImagePage {
     /// cursor is in it.
     pub name: Vec<u8>,
     sel: Sel,
+    /// Where the File name box's characters fell at the last draw.
+    name_edges: Edges,
     focus: Field,
     tree_top: usize,
     files_top: usize,
@@ -200,6 +205,7 @@ impl ImagePage {
             selected: 0,
             name: Vec::new(),
             sel: Sel::default(),
+            name_edges: Edges::default(),
             focus: Self::first_focus(mode),
             tree_top: 0,
             files_top: 0,
@@ -443,6 +449,8 @@ impl ImagePage {
             self.new_dir = Some(NewDirPopup {
                 name: Vec::new(),
                 sel: Sel::default(),
+                field: Rect::new(0, 0, 1, 1),
+                edges: Edges::default(),
                 error: None,
                 rename_of: None,
                 hits: Vec::new(),
@@ -477,6 +485,8 @@ impl ImagePage {
         if let Some(e) = self.editable_entry() {
             self.new_dir = Some(NewDirPopup {
                 sel: Sel::at_end(e.name.len()),
+                field: Rect::new(0, 0, 1, 1),
+                edges: Edges::default(),
                 name: e.name.clone(),
                 error: None,
                 rename_of: Some(e.name),
@@ -781,11 +791,11 @@ impl ImagePage {
         }
     }
 
-    /// A left click; `double` for a double click.
-    pub fn click(&mut self, x: i32, y: i32, double: bool) -> Action {
+    /// A left click; `shift` if Shift is held, `double` for a double click.
+    pub fn click(&mut self, x: i32, y: i32, shift: bool, double: bool) -> Action {
         // A pop-up: only it works while it's open.
         if let Some(p) = &mut self.new_image {
-            return match p.click(x, y) {
+            return match p.click(x, y, shift, double) {
                 new_image::Action::Create => Action::CreateImage,
                 new_image::Action::ChooseFolder => Action::ChooseImageFolder,
                 new_image::Action::Cancel => {
@@ -804,7 +814,13 @@ impl ImagePage {
             return Action::None;
         }
         self.notice = None;
-        if let Some(p) = &self.new_dir {
+        if let Some(p) = &mut self.new_dir {
+            if p.field.contains_point((x, y))
+                && let Some(at) = p.edges.at(x)
+            {
+                line_edit::click(&p.name, &mut p.sel, at, shift, double);
+                return Action::None;
+            }
             match p.hits.iter().find(|(r, _)| r.contains_point((x, y))) {
                 Some(&(_, true)) if p.rename_of.is_some() => return Action::Rename,
                 Some(&(_, true)) => return Action::MakeDir,
@@ -851,6 +867,12 @@ impl ImagePage {
                 Field::NewImage => Action::OpenNewImage,
                 Field::Go => self.go(),
                 Field::Cancel => Action::Close,
+                Field::Name => {
+                    if let Some(at) = self.name_edges.at(x) {
+                        line_edit::click(&self.name, &mut self.sel, at, shift, double);
+                    }
+                    Action::None
+                }
                 _ => Action::None,
             };
         }
@@ -975,6 +997,7 @@ impl ImagePage {
                 focus,
                 hits: &mut hits,
                 rings: Vec::new(),
+                edges: Vec::new(),
                 in_row: |f| f == Field::Choose,
             };
             // Image: path ......... [Choose Image...]
@@ -1163,6 +1186,7 @@ impl ImagePage {
                 ui.field_box(Field::Name, r);
                 let gx = bx + pad;
                 let gy = ny + (row_h - cell) / 2;
+                self.name_edges = line_edit::cell_edges(gx, cell, self.name.len());
                 let parts = line_edit::mark_glyphs(
                     ui.canvas,
                     (gx, gy),
@@ -1327,6 +1351,8 @@ impl ImagePage {
         ));
         let gx = fx + pad;
         let gy = y + (row_h - cell) / 2;
+        p.field = r;
+        p.edges = line_edit::cell_edges(gx, cell, p.name.len());
         glyphs.extend(line_edit::mark_glyphs(
             canvas,
             (gx, gy),

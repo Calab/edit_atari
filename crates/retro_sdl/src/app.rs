@@ -2011,7 +2011,7 @@ impl App {
     }
 
     /// A click on the panel: on an Atari field, also put its cursor there.
-    fn find_click(&mut self, x: i32, y: i32, shift: bool, f: &Frame) -> bool {
+    fn find_click(&mut self, x: i32, y: i32, shift: bool, clicks: u8, f: &Frame) -> bool {
         let Some(p) = &mut self.find else {
             return false;
         };
@@ -2032,6 +2032,12 @@ impl App {
             if let Some(e) = self.focused_field() {
                 e.click(Pos { line: 0, col }, shift);
             }
+        } else if field == find_page::Field::LineText
+            && op == Op::Focus
+            && let Some(at) = p.text_offset(field, x)
+        {
+            let chars: Vec<char> = self.line_text.chars().collect();
+            line_edit::click(&chars, &mut self.line_sel, at, shift, clicks >= 2);
         } else {
             self.find_apply(field, op, &f.layout);
         }
@@ -2586,6 +2592,19 @@ impl App {
         for k in keys.split(',').map(str::trim) {
             if let Some(text) = k.strip_prefix("type:") {
                 self.test_image_type(text);
+                continue;
+            }
+            // click:X,Y[,shift][,double]: a left click on the page.
+            if let Some(spec) = k.strip_prefix("click:") {
+                let mut parts = spec.split('+');
+                let mut xy = parts.next().unwrap_or("").split(';');
+                let x = xy.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+                let y = xy.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+                let flags: Vec<&str> = parts.collect();
+                if let Some(p) = &mut self.image_page {
+                    let action = p.click(x, y, flags.contains(&"shift"), flags.contains(&"double"));
+                    self.image_action(action);
+                }
                 continue;
             }
             let mut keys = Keys::default();
@@ -4116,6 +4135,16 @@ impl App {
         if let Some(p) = &mut self.prefs {
             if let Some((f, op)) = p.hit(x, y) {
                 p.focus_on(f);
+                if f == Field::DirPath
+                    && op == Op::Focus
+                    && let Some(byte) = p.text_offset(f, x)
+                {
+                    // The cursor goes where it was clicked (in characters).
+                    let path = &self.config.default_dir;
+                    let at = path[..byte.min(path.len())].chars().count();
+                    let chars: Vec<char> = path.chars().collect();
+                    line_edit::click(&chars, &mut self.dir_sel, at, shift, clicks >= 2);
+                }
                 self.prefs_apply(f, op);
             }
             return;
@@ -4135,12 +4164,12 @@ impl App {
             return;
         }
         if let Some(p) = &mut self.image_page {
-            let action = p.click(x, y, clicks >= 2);
+            let action = p.click(x, y, shift, clicks >= 2);
             self.image_action(action);
             return;
         }
         // The Find panel stays open while clicking in the text.
-        if self.find_click(x, y, shift, f) {
+        if self.find_click(x, y, shift, clicks, f) {
             return;
         }
         if self.overlay != Overlay::None {

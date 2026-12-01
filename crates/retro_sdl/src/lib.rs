@@ -621,7 +621,21 @@ pub fn run(spec: AppSpec, file: Option<PathBuf>) -> Result<(), String> {
             &clipboard,
         );
         if let Some(path) = std::env::var_os("RETRO_EDITOR_SNAPSHOT") {
-            // Test hook: save the first frame as a BMP and exit.
+            // Test hook: save the first frame as a BMP and exit. Keys in
+            // RETRO_EDITOR_IMAGE_KEYS_AFTER are pressed on the image page
+            // after that frame (so it knows where its boxes are, for
+            // "click:x;y"), and the page is drawn again.
+            if let Ok(keys) = std::env::var("RETRO_EDITOR_IMAGE_KEYS_AFTER") {
+                app.test_image_keys(&keys);
+                let frame = app.frame(canvas.output_size()?);
+                app.draw(
+                    &mut canvas,
+                    &mut atlas,
+                    (&mut font, &mut mono, &mut small, &mut gutter),
+                    &frame,
+                    &clipboard,
+                );
+            }
             save_snapshot(&canvas, Path::new(&path))?;
             break;
         }

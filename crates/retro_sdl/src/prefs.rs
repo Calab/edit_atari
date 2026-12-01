@@ -111,6 +111,8 @@ pub struct Prefs {
     focus: usize,
     /// Clickable spots from the last draw.
     hits: Vec<(Rect, Field, Op)>,
+    /// Where the folder box's characters fell, for clicks.
+    edges: Vec<(Field, crate::line_edit::Edges)>,
 }
 
 impl Prefs {
@@ -119,6 +121,7 @@ impl Prefs {
             order: order(colors),
             focus: 0,
             hits: Vec::new(),
+            edges: Vec::new(),
         }
     }
 
@@ -133,6 +136,14 @@ impl Prefs {
     pub fn move_focus(&mut self, dir: isize) {
         let n = self.order.len() as isize;
         self.focus = (self.focus as isize + dir).rem_euclid(n) as usize;
+    }
+
+    /// The offset in `field`'s text nearest pixel `x`, from the last draw.
+    pub fn text_offset(&self, field: Field, x: i32) -> Option<usize> {
+        self.edges
+            .iter()
+            .find(|(f, _)| *f == field)
+            .and_then(|(_, e)| e.at(x))
     }
 
     pub fn hit(&self, x: i32, y: i32) -> Option<(Field, Op)> {
@@ -186,6 +197,7 @@ impl Prefs {
             focus: focused,
             hits: &mut self.hits,
             rings: Vec::new(),
+            edges: Vec::new(),
             in_row: |f| matches!(f, Field::Browse | Field::ResetColors),
         };
         let lx = x0 + pad * 4;
@@ -337,6 +349,7 @@ impl Prefs {
             "Preferences control drawn past the page edge"
         );
 
+        self.edges = std::mem::take(&mut ui.edges);
         ui.draw_focus();
     }
 }
