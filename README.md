@@ -300,12 +300,12 @@ Download the package for your computer from the
 
 | Package                                               | For                                                    |
 |-------------------------------------------------------|--------------------------------------------------------|
-| `edit-atari-1.5.0-windows-x86_64-setup.exe`         | Windows 10 and 11: installer                           |
-| `edit-atari-1.5.0-windows-x86_64.zip`               | Windows 10 and 11: unzip and run, nothing installed    |
-| `edit-atari-1.5.0-macos-apple-silicon.dmg`          | Macs with M1 or later chips, macOS 11 or later         |
-| `edit-atari-1.5.0-macos-intel.dmg`                  | Older Macs with Intel processors, macOS 10.13 or later |
-| `edit-atari-1.5.0-linux-x86_64.deb`                 | 64-bit Debian, Ubuntu, Mint and the like: installer    |
-| `edit-atari-1.5.0-linux-x86_64.tar.gz`              | Any 64-bit Linux: unpack and run `install.sh`          |
+| `edit-atari-1.6.0-windows-x86_64-setup.exe`         | Windows 10 and 11: installer                           |
+| `edit-atari-1.6.0-windows-x86_64.zip`               | Windows 10 and 11: unzip and run, nothing installed    |
+| `edit-atari-1.6.0-macos-apple-silicon.dmg`          | Macs with M1 or later chips, macOS 11 or later         |
+| `edit-atari-1.6.0-macos-intel.dmg`                  | Older Macs with Intel processors, macOS 10.13 or later |
+| `edit-atari-1.6.0-linux-x86_64.deb`                 | 64-bit Debian, Ubuntu, Mint and the like: installer    |
+| `edit-atari-1.6.0-linux-x86_64.tar.gz`              | Any 64-bit Linux: unpack and run `install.sh`          |
 
 (The Mac `.zip` packages are there too, for anyone who prefers them.)
 
@@ -320,7 +320,7 @@ Download the package for your computer from the
   open *System Settings > Privacy & Security*, scroll down and click
   *Open Anyway* (on older macOS, right-click the app and choose *Open*).
 - **Linux, `.deb`**: double-click it, or run
-  `sudo apt install ./edit-atari-1.5.0-linux-x86_64.deb`. *Edit Atari*
+  `sudo apt install ./edit-atari-1.6.0-linux-x86_64.deb`. *Edit Atari*
   appears in the applications menu; `sudo apt remove edit-atari`
   removes it. It also installs the EightBit Atari font for all programs.
 - **Linux, `.tar.gz`**: unpack it and run `./install.sh` in its folder.
