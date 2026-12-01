@@ -8,13 +8,80 @@ from nine Atari languages, all in the real Atari character set.
 The program is a single file with nothing else to install: the Atari
 character set is built in.
 
-> [!WARNING]
-> **Use at your own risk. There is no warranty.** You are responsible for
-> your own files: **keep backups**. The authors are **not responsible for
-> lost or damaged files, disk images or data** (see `LICENSE`, sections
-> 15 and 16).
+<p align="center"><img src="assets/screenshots/editor.png" width="560" alt="Edit Atari showing SAMPLE.LST in the Atari character set"></p>
 
-![The Atari character set](docs/images/font_atascii_sheet.png)
+<details>
+<summary>More screenshots</summary>
+
+The Atari character set:
+
+<p><img src="docs/images/font_atascii_sheet.png" alt="The Atari character set"></p>
+
+The hex view, and a PDF printout of the same file:
+
+<p><img src="assets/screenshots/hex-editor.png" width="560" alt="The hex view"></p>
+<p><img src="assets/screenshots/pdf-output.png" width="560" alt="SAMPLE.LST printed to PDF"></p>
+
+</details>
+
+## Installing
+
+Download the package for your computer from the
+[Releases](https://github.com/Calab/edit_atari/releases) page:
+
+| Package                                               | For                                                    |
+|-------------------------------------------------------|--------------------------------------------------------|
+| `edit-atari-1.7.0-windows-x86_64-setup.exe`         | Windows 10 and 11: installer                           |
+| `edit-atari-1.7.0-windows-x86_64.zip`               | Windows 10 and 11: unzip and run, nothing installed    |
+| `edit-atari-1.7.0-macos-apple-silicon.dmg`          | Macs with M1 or later chips, macOS 11 or later         |
+| `edit-atari-1.7.0-macos-intel.dmg`                  | Older Macs with Intel processors, macOS 10.13 or later |
+| `edit-atari-1.7.0-linux-x86_64.deb`                 | 64-bit Debian, Ubuntu, Mint and the like: installer    |
+| `edit-atari-1.7.0-linux-x86_64.tar.gz`              | Any 64-bit Linux: unpack and run `install.sh`          |
+
+(The Mac `.zip` packages are there too, for anyone who prefers them.)
+
+- **Windows**: run the setup program and follow the steps. It adds *Edit
+  Atari* to the Start menu (and, if you ask, the desktop), and can be
+  removed in Settings > Apps. Or unzip the `.zip` anywhere and run
+  `edit-atari.exe`. The program isn't signed, so Windows treats the
+  download as untrusted and may refuse to run it. Right-click the setup
+  program (or, from the `.zip`, `edit-atari.exe` once unzipped), choose
+  *Properties*, tick *Unblock* at the bottom of the General tab and click
+  *OK*; then run it.
+- **macOS**: open the `.dmg` and drag *Edit Atari* to Applications. The app
+  isn't notarized by Apple, so the first time macOS refuses to open it:
+  open *System Settings > Privacy & Security*, scroll down and click
+  *Open Anyway* (on older macOS, right-click the app and choose *Open*).
+- **Linux, `.deb`**: double-click it, or run
+  `sudo apt install ./edit-atari-1.7.0-linux-x86_64.deb`. *Edit Atari*
+  appears in the applications menu; `sudo apt remove edit-atari`
+  removes it. It also installs the EightBit Atari font for all programs.
+- **Linux, `.tar.gz`**: unpack it and run `./install.sh` in its folder.
+  That puts the program in `~/.local/bin` and adds *Edit Atari* to your
+  applications menu with its icon. Or just run `./edit-atari` from the
+  folder.
+
+**Sample files** come with every package. Help > Copy Samples... copies
+them into an *Edit Atari Samples* folder inside the folder you choose
+(where the program is installed may be read-only), asking before it
+replaces a file that differs.
+
+There is no Snap package: Snaps can't reach network drives or folders
+outside your home folder, which Atari files often live on.
+
+Each package also has the `fonts` folder with the EightBit Atari font.
+Install it (double-click it on Windows or macOS; copy it to
+`~/.local/share/fonts` on Linux) to see Atari characters in other programs,
+in files saved with File > Export as *Atari Font*.
+
+## Usage
+
+```
+edit-atari FILE.LST
+```
+
+If the file doesn't exist it is created when you save (Ctrl+S). You can also
+start the editor without a file and use File > Open.
 
 ## Features
 
@@ -261,8 +328,17 @@ A disk with any other DOS (or none, like most game disks) can't be opened.
   On SpartaDOS, files are dated with the computer's clock.
 - **Create Directory** (on the Save to Image page, for MyDOS and SpartaDOS
   disks) makes a directory inside the one shown, and goes into it.
-- **New Image** (on the Save to Image page) makes a blank, formatted data
-  disk and asks where to save it:
+- **Rename and Delete** (on both pages: F2 and the Delete key work too)
+  change the selected file or directory. Delete always asks first, and
+  Cancel is the default; it can't be undone, and a directory must be
+  empty. A locked file is refused. A renamed file's document follows its
+  new name; deleting the file a document came from warns you (Save puts
+  it back).
+- **New Image** (on the Save to Image page, which shows even when there is
+  no image yet) makes a blank, formatted data disk: Choose Folder... and
+  the File name box say where it goes (the extension is added), and
+  Create writes it and shows it. An existing file is never overwritten.
+  You can choose:
   - Atari DOS 2: 2.0S single density (90K), 2.5 enhanced density (130K)
     or 2.0D double density (180K)
   - MyDOS or SpartaDOS: single (90K), enhanced (130K) or double density
@@ -279,7 +355,7 @@ A disk with any other DOS (or none, like most game disks) can't be opened.
   and writes the whole image back (to a temporary file that then replaces
   it), so a failed save leaves the image as it was. Images marked
   write-protected (the ATR flag) are never changed. The editor doesn't
-  delete, rename, copy or lock files on a disk; use the DOS for that.
+  copy or lock files on a disk; use the DOS for that.
 
 **Don't change an image that's open in another program.** An emulator
 with the image mounted (in Altirra, say) keeps its own copy of the disk
@@ -292,58 +368,6 @@ a save would replace that program's version.
 The disk images are read and written by
 [atari-disk](https://github.com/Calab/atari-disk), a library of its own
 that other programs can use too.
-
-## Installing
-
-Download the package for your computer from the
-[Releases](https://github.com/Calab/edit_atari/releases) page:
-
-| Package                                               | For                                                    |
-|-------------------------------------------------------|--------------------------------------------------------|
-| `edit-atari-1.6.0-windows-x86_64-setup.exe`         | Windows 10 and 11: installer                           |
-| `edit-atari-1.6.0-windows-x86_64.zip`               | Windows 10 and 11: unzip and run, nothing installed    |
-| `edit-atari-1.6.0-macos-apple-silicon.dmg`          | Macs with M1 or later chips, macOS 11 or later         |
-| `edit-atari-1.6.0-macos-intel.dmg`                  | Older Macs with Intel processors, macOS 10.13 or later |
-| `edit-atari-1.6.0-linux-x86_64.deb`                 | 64-bit Debian, Ubuntu, Mint and the like: installer    |
-| `edit-atari-1.6.0-linux-x86_64.tar.gz`              | Any 64-bit Linux: unpack and run `install.sh`          |
-
-(The Mac `.zip` packages are there too, for anyone who prefers them.)
-
-- **Windows**: run the setup program and follow the steps. It adds *Edit
-  Atari* to the Start menu (and, if you ask, the desktop), and can be
-  removed in Settings > Apps. Or unzip the `.zip` anywhere and run
-  `edit-atari.exe`. The program isn't signed, so the first time Windows
-  SmartScreen may say it "protected your PC": choose *More info*, then
-  *Run anyway*.
-- **macOS**: open the `.dmg` and drag *Edit Atari* to Applications. The app
-  isn't notarized by Apple, so the first time macOS refuses to open it:
-  open *System Settings > Privacy & Security*, scroll down and click
-  *Open Anyway* (on older macOS, right-click the app and choose *Open*).
-- **Linux, `.deb`**: double-click it, or run
-  `sudo apt install ./edit-atari-1.6.0-linux-x86_64.deb`. *Edit Atari*
-  appears in the applications menu; `sudo apt remove edit-atari`
-  removes it. It also installs the EightBit Atari font for all programs.
-- **Linux, `.tar.gz`**: unpack it and run `./install.sh` in its folder.
-  That puts the program in `~/.local/bin` and adds *Edit Atari* to your
-  applications menu with its icon. Or just run `./edit-atari` from the
-  folder.
-
-There is no Snap package: Snaps can't reach network drives or folders
-outside your home folder, which Atari files often live on.
-
-Each package also has the `fonts` folder with the EightBit Atari font.
-Install it (double-click it on Windows or macOS; copy it to
-`~/.local/share/fonts` on Linux) to see Atari characters in other programs,
-in files saved with File > Export as *Atari Font*.
-
-## Usage
-
-```
-edit-atari FILE.LST
-```
-
-If the file doesn't exist it is created when you save (Ctrl+S). You can also
-start the editor without a file and use File > Open.
 
 ## Building
 
@@ -410,7 +434,7 @@ any pixels, and were checked by eye.
 
 - The editor's source code is licensed under the GNU General Public License,
   version 3 or later (see `LICENSE`). It comes with no warranty: see the
-  warning at the top of this file.
+  warning below.
 - The character set is derived from the font "EightBit Atari", © 2018 Steve
   Boswell, used under the SIL Open Font License 1.1 (see
   `assets/fonts/atari/OFL.txt`).
@@ -422,3 +446,21 @@ any pixels, and were checked by eye.
   `apps/edit-atari/THIRD_PARTY.txt`. Regenerate it with
   `tools/third_party.sh` after changing dependencies.
 - All of these are shown in the editor under Help > Licensing.
+
+## Warning
+
+> [!WARNING]
+> **Use at your own risk. There is no warranty.** You are responsible for
+> your own files: **keep backups**. The authors are **not responsible for
+> lost or damaged files, disk images or data** (see `LICENSE`, sections
+> 15 and 16).
+
+## Developed with AI
+
+Edit Atari was developed with the help of AI. Much of its code, tests and
+documentation was written by Claude (Anthropic's AI, used through Claude
+Code) working with the author, Steve Norton, who set the goals, decided how
+the program should behave, and tested it. Most commits that involved
+Claude say so in a `Co-Authored-By` line, and the package's authors are
+listed as "Steve Norton, Claude AI". As with any software, read the
+licence and keep backups.

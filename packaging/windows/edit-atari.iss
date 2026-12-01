@@ -1,5 +1,5 @@
 ; Inno Setup script for the Windows installer. The workflow runs:
-;   iscc /DAppVersion=1.6.0 /DStageDir=<folder> /DAppURL=<url> edit-atari.iss
+;   iscc /DAppVersion=1.7.0 /DStageDir=<folder> /DAppURL=<url> edit-atari.iss
 ; StageDir holds edit-atari.exe, the documents and the fonts and samples
 ; folders (the same layout as the .zip package).
 
