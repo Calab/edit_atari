@@ -121,6 +121,7 @@ use crate::config::{self, Config, ControlKey, DirMode};
 use crate::find_page::{self, FindPage};
 use crate::fonts_page::{self, FontsPage};
 use crate::image_page::{self, ImagePage};
+use crate::line_edit::{Clip, Keys};
 use crate::local_time;
 use crate::menu::{self, Command, Geometry, ItemState, Menu, MenuState};
 use crate::new_image::NewImagePopup;
@@ -223,6 +224,8 @@ pub struct App {
     pub image_page: Option<ImagePage>,
     /// Help > Copy Samples, waiting for "Replace samples?".
     pending_samples: Option<SamplesCopy>,
+    /// The clipboard the test hooks use (the real one needs a window).
+    test_clip: Option<Vec<u8>>,
     /// A new, blank image waiting for the Save dialog to say where it
     /// goes.
     pub menus: Vec<Menu>,
@@ -322,6 +325,7 @@ impl App {
             fonts: None,
             image_page: None,
             pending_samples: None,
+            test_clip: None,
             menus,
             context_menu: menu::context_menu(),
             menu: MenuState::default(),
@@ -2566,15 +2570,35 @@ impl App {
                 self.test_image_type(text);
                 continue;
             }
-            let (shift, name) = match k.strip_prefix("shift+") {
-                Some(n) => (true, n),
-                None => (false, k),
-            };
+            let mut keys = Keys::default();
+            let mut name = k;
+            loop {
+                if let Some(n) = name.strip_prefix("shift+") {
+                    keys.shift = true;
+                    name = n;
+                } else if let Some(n) = name.strip_prefix("ctrl+") {
+                    keys.ctrl = true;
+                    name = n;
+                } else if let Some(n) = name.strip_prefix("option+") {
+                    keys.option = true;
+                    name = n;
+                } else {
+                    break;
+                }
+            }
             let Some(code) = Keycode::from_name(name) else {
                 continue;
             };
             if let Some(p) = &mut self.image_page {
-                let action = p.key(code, shift);
+                // The test clipboard: copy and paste within the page.
+                let mut clip = Clip {
+                    paste: self.test_clip.clone(),
+                    copied: None,
+                };
+                let action = p.key(code, keys, &mut clip);
+                if clip.copied.is_some() {
+                    self.test_clip = clip.copied;
+                }
                 self.image_action(action);
             }
         }
@@ -3756,9 +3780,27 @@ impl App {
             return false;
         }
         if let Some(p) = &mut self.image_page {
-            let action = p.key(k, shift);
-            // Typing goes on into the File name box.
-            self.swallow_text = !p.wants_text();
+            let keys = Keys {
+                shift,
+                ctrl: editor_ctrl,
+                option: alt,
+            };
+            let mut clip = Clip::default();
+            if editor_ctrl && k == Keycode::V {
+                clip.paste = ctx.clipboard.clipboard_text().ok().and_then(|t| {
+                    clipboard::from_text(&t, self.spec.machine.as_ref())
+                        .0
+                        .into_iter()
+                        .next()
+                });
+            }
+            let action = p.key(k, keys, &mut clip);
+            // Typing goes on into the name boxes (but not with Ctrl held).
+            self.swallow_text = !p.wants_text() || editor_ctrl;
+            if let Some(codes) = clip.copied {
+                let text = clipboard::to_text(&[codes], self.spec.machine.as_ref());
+                let _ = ctx.clipboard.set_clipboard_text(&text);
+            }
             self.image_action(action);
             return false;
         }

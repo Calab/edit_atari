@@ -10,6 +10,7 @@ mod find_page;
 mod fonts_page;
 mod hexview;
 mod image_page;
+mod line_edit;
 mod local_time;
 pub mod menu;
 mod new_image;

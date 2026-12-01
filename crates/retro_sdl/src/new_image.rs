@@ -11,6 +11,7 @@ use sdl2::rect::Rect;
 use sdl2::render::{BlendMode, Canvas, Texture};
 use sdl2::video::Window;
 
+use crate::line_edit::{self, Clip, Keys, Rules, Sel};
 use crate::menu::THEME;
 use crate::render::Grid;
 use crate::ui_font::UiFont;
@@ -66,18 +67,18 @@ pub struct NewImagePopup {
     system: usize,
     size: usize,
     /// The custom size: sectors as typed, and which sector size.
-    sectors: String,
+    sectors: Vec<u8>,
+    sectors_sel: Sel,
     custom_size: usize,
     container: usize,
     volume: Vec<u8>,
+    volume_sel: Sel,
     /// The folder the image will be saved in, if one is known.
     folder: Option<PathBuf>,
     /// The file name typed, without the extension; until something is
     /// typed, one made from the volume name.
-    file: Option<String>,
-    /// The cursor in the file name, and the other end of the selection.
-    file_cursor: usize,
-    file_anchor: Option<usize>,
+    file: Option<Vec<u8>>,
+    file_sel: Sel,
     focus: Field,
     /// Why the last Create failed.
     pub error: Option<String>,
@@ -111,14 +112,15 @@ impl NewImagePopup {
             containers,
             system: 0,
             size: 0,
-            sectors: String::new(),
+            sectors: Vec::new(),
+            sectors_sel: Sel::default(),
             custom_size: 1,
             container: 0,
             volume: Vec::new(),
+            volume_sel: Sel::default(),
             folder: None,
             file: None,
-            file_cursor: 0,
-            file_anchor: None,
+            file_sel: Sel::default(),
             focus: Field::System,
             error: None,
             hits: Vec::new(),
@@ -163,7 +165,7 @@ impl NewImagePopup {
     /// The disk to make, or why the sectors typed won't do.
     pub fn request(&self) -> Result<NewDisk, String> {
         let sectors = if self.is_custom() {
-            match self.sectors.parse::<u32>() {
+            match String::from_utf8_lossy(&self.sectors).parse::<u32>() {
                 Ok(n) => n,
                 Err(_) => return Err("Type how many sectors the disk has".into()),
             }
@@ -193,7 +195,7 @@ impl NewImagePopup {
     /// name (or NEWDISK).
     pub fn base_name(&self) -> String {
         if let Some(f) = &self.file {
-            return f.clone();
+            return String::from_utf8_lossy(f).into_owned();
         }
         let base: String = self
             .volume
@@ -216,81 +218,54 @@ impl NewImagePopup {
 
     /// Name the file `base` (without the extension).
     pub fn set_base_name(&mut self, base: &str) {
-        let name: String = base.chars().filter(|&c| file_char(c)).collect();
-        self.file_cursor = name.len();
-        self.file_anchor = None;
+        let name: Vec<u8> = base
+            .chars()
+            .filter(|&c| file_char(c))
+            .map(|c| c as u8)
+            .collect();
+        self.file_sel = Sel::at_end(name.len());
         self.file = Some(name);
     }
 
-    /// The file name, made ready for editing: what's shown becomes the
-    /// typed name, with the cursor at its end the first time.
-    fn file_for_edit(&mut self) -> &mut String {
-        if self.file.is_none() {
-            let name = self.base_name();
-            self.file_cursor = name.len();
-            self.file_anchor = None;
-            self.file = Some(name);
-        }
-        self.file.as_mut().expect("just set")
-    }
-
-    /// Delete the selected part of the file name, if any is selected.
-    fn delete_file_selection(&mut self) -> bool {
-        let (cursor, anchor) = (self.file_cursor, self.file_anchor.take());
-        let Some(a) = anchor.filter(|&a| a != cursor) else {
-            return false;
-        };
-        let (lo, hi) = (a.min(cursor), a.max(cursor));
-        self.file_for_edit().replace_range(lo..hi, "");
-        self.file_cursor = lo;
-        true
-    }
-
-    /// An editing key in the file name: arrows, Home and End (with Shift
-    /// to select), Backspace and Delete. Whether it was one.
-    fn edit_file_key(&mut self, k: Keycode, shift: bool) -> bool {
-        let len = self.file_for_edit().len();
-        let cursor = self.file_cursor;
-        let target = match k {
-            Keycode::LEFT => cursor.saturating_sub(1),
-            Keycode::RIGHT => (cursor + 1).min(len),
-            Keycode::HOME => 0,
-            Keycode::END => len,
-            Keycode::BACKSPACE | Keycode::DELETE => {
-                if !self.delete_file_selection() {
-                    let name = self.file_for_edit();
-                    if k == Keycode::BACKSPACE && cursor > 0 {
-                        name.remove(cursor - 1);
-                        self.file_cursor = cursor - 1;
-                    } else if k == Keycode::DELETE && cursor < len {
-                        name.remove(cursor);
-                    }
+    /// The text box `f`, if it is one, with its cursor and what it takes.
+    /// The file name becomes the typed one (the cursor at its end) the
+    /// first time it's edited.
+    fn text_box(&mut self, f: Field) -> Option<(&mut Vec<u8>, &mut Sel, Rules<'static>)> {
+        match f {
+            Field::Sectors => Some((
+                &mut self.sectors,
+                &mut self.sectors_sel,
+                Rules {
+                    filter: &|c| c.is_ascii_digit().then_some(c),
+                    max: 5,
+                },
+            )),
+            Field::Volume => Some((
+                &mut self.volume,
+                &mut self.volume_sel,
+                Rules {
+                    filter: &|c| (0x21..=0x7E).contains(&c).then_some(c),
+                    max: VOLUME_MAX,
+                },
+            )),
+            Field::File => {
+                if self.file.is_none() {
+                    let name = self.base_name().into_bytes();
+                    self.file_sel = Sel::at_end(name.len());
+                    self.file = Some(name);
                 }
-                return true;
+                let name = self.file.as_mut()?;
+                Some((
+                    name,
+                    &mut self.file_sel,
+                    Rules {
+                        filter: &|c| file_char(c as char).then_some(c),
+                        max: FILE_MAX,
+                    },
+                ))
             }
-            _ => return false,
-        };
-        let selection = self.file_anchor.filter(|&a| a != cursor);
-        match (shift, selection) {
-            (true, _) => {
-                self.file_anchor.get_or_insert(cursor);
-                self.file_cursor = target;
-            }
-            // Left and Right with a selection just collapse it.
-            (false, Some(a)) if matches!(k, Keycode::LEFT | Keycode::RIGHT) => {
-                self.file_cursor = if k == Keycode::LEFT {
-                    a.min(cursor)
-                } else {
-                    a.max(cursor)
-                };
-                self.file_anchor = None;
-            }
-            (false, _) => {
-                self.file_cursor = target;
-                self.file_anchor = None;
-            }
+            _ => None,
         }
-        true
     }
 
     pub fn folder(&self) -> Option<&Path> {
@@ -353,50 +328,31 @@ impl NewImagePopup {
         self.settle();
     }
 
-    /// Typed text, in machine codes: digits into Sectors, the volume name
-    /// into its box.
+    /// Typed or pasted text, in machine codes: digits into Sectors, the
+    /// volume name and the file name into their boxes.
     pub fn type_codes(&mut self, codes: &[u8]) {
-        match self.focus {
-            Field::Sectors => {
-                for &c in codes {
-                    if c.is_ascii_digit() && self.sectors.len() < 5 {
-                        self.sectors.push(c as char);
-                    }
-                }
-            }
-            Field::Volume => {
-                for &c in codes {
-                    if (0x21..=0x7E).contains(&c) && self.volume.len() < VOLUME_MAX {
-                        self.volume.push(c);
-                    }
-                }
-            }
-            Field::File => {
-                let typed: String = codes
-                    .iter()
-                    .map(|&c| c as char)
-                    .filter(|&c| file_char(c))
-                    .collect();
-                if typed.is_empty() {
-                    return;
-                }
-                self.file_for_edit();
-                self.delete_file_selection();
-                for c in typed.chars() {
-                    let at = self.file_cursor;
-                    let name = self.file_for_edit();
-                    if name.len() < FILE_MAX {
-                        name.insert(at, c);
-                        self.file_cursor = at + 1;
-                    }
-                }
-            }
-            _ => return,
-        }
+        let focus = self.focus;
+        let Some((text, sel, rules)) = self.text_box(focus) else {
+            return;
+        };
+        line_edit::insert(text, sel, codes, &rules);
         self.error = None;
     }
 
-    pub fn key(&mut self, k: Keycode, shift: bool) -> Action {
+    /// Whether a text box has the focus.
+    pub fn wants_text(&self) -> bool {
+        matches!(self.focus, Field::Sectors | Field::Volume | Field::File)
+    }
+
+    pub fn key(&mut self, k: Keycode, keys: Keys, clip: &mut Clip) -> Action {
+        let shift = keys.shift;
+        let focus = self.focus;
+        if let Some((text, sel, rules)) = self.text_box(focus)
+            && line_edit::key(text, sel, k, keys, clip, &rules)
+        {
+            self.error = None;
+            return Action::None;
+        }
         let order = self.order();
         let at = order.iter().position(|&f| f == self.focus).unwrap_or(0);
         match k {
@@ -419,21 +375,6 @@ impl NewImagePopup {
                 Field::Cancel => return Action::Cancel,
                 _ => {}
             },
-            Keycode::BACKSPACE => {
-                match self.focus {
-                    Field::Sectors => {
-                        self.sectors.pop();
-                    }
-                    Field::Volume => {
-                        self.volume.pop();
-                    }
-                    Field::File => {
-                        self.edit_file_key(k, shift);
-                    }
-                    _ => {}
-                }
-                self.error = None;
-            }
             Keycode::LEFT | Keycode::RIGHT => {
                 let d: isize = if k == Keycode::LEFT { -1 } else { 1 };
                 let step = |i: usize, n: usize| (i as isize + d).clamp(0, n as isize - 1) as usize;
@@ -453,16 +394,9 @@ impl NewImagePopup {
                             self.container = c;
                         }
                     }
-                    Field::File => {
-                        self.edit_file_key(k, shift);
-                    }
                     _ => {}
                 }
                 self.settle();
-            }
-            Keycode::HOME | Keycode::END | Keycode::DELETE if self.focus == Field::File => {
-                self.edit_file_key(k, shift);
-                self.error = None;
             }
             _ => {}
         }
@@ -560,7 +494,7 @@ impl NewImagePopup {
         let fx = lx + label_w + pad * 3;
         let mut y = y0 + title_h + pad * 3;
         let text_y = |y: i32| y + (row - lh) / 2;
-        let mut glyphs = None;
+        let mut glyphs: Vec<(i32, i32, Vec<u8>, Color)> = Vec::new();
         let mut hits = std::mem::take(&mut self.hits);
         hits.clear();
         let holds: Vec<bool> = (0..self.containers.len()).map(|c| self.holds(c)).collect();
@@ -593,7 +527,17 @@ impl NewImagePopup {
             if self.is_custom() {
                 ui.font.draw(ui.canvas, lx, text_y(y), "Sectors:", t.text);
                 let sw = ui.font.measure("000000") + pad * 2;
-                ui.text_field(Field::Sectors, fx, text_y(y), sw, &self.sectors);
+                let digits = String::from_utf8_lossy(&self.sectors);
+                let sel = self.sectors_sel;
+                ui.edit_field(
+                    Field::Sectors,
+                    fx,
+                    text_y(y),
+                    sw,
+                    &digits,
+                    sel.cursor,
+                    sel.anchor,
+                );
                 let mut cx = fx + sw + pad * 4;
                 if custom_labels.len() > 1 {
                     let opts: Vec<&str> = custom_labels.iter().map(String::as_str).collect();
@@ -632,14 +576,14 @@ impl NewImagePopup {
                 ui.field_box(Field::Volume, r);
                 let gx = fx + pad;
                 let gy = r.y() + pad / 2;
-                if self.focus == Field::Volume {
-                    let cx = gx + self.volume.len() as i32 * cell;
-                    ui.canvas.set_draw_color(t.text);
-                    let _ = ui
-                        .canvas
-                        .fill_rect(Rect::new(cx, gy, cell as u32, cell as u32));
-                }
-                glyphs = Some((gx, gy, self.volume.clone()));
+                glyphs = line_edit::mark_glyphs(
+                    ui.canvas,
+                    (gx, gy),
+                    cell,
+                    &self.volume,
+                    &self.volume_sel,
+                    self.focus == Field::Volume,
+                );
                 y += row;
             }
             // Folder: [Choose Folder...]
@@ -664,11 +608,19 @@ impl NewImagePopup {
             let ext = format!(".{}", self.extension());
             let ew = ui.font.measure(&ext);
             let fw = (ui.font.measure("0") * 24 + pad * 2).min(w - (fx - x0) - pad * 8 - ew);
-            let (name, cursor, anchor) = match &self.file {
-                Some(f) => (f.clone(), self.file_cursor, self.file_anchor),
-                None => (self.base_name(), self.base_name().len(), None),
+            let (name, sel) = match &self.file {
+                Some(_) => (self.base_name(), self.file_sel),
+                None => (self.base_name(), Sel::at_end(self.base_name().len())),
             };
-            ui.edit_field(Field::File, fx, text_y(y), fw, &name, cursor, anchor);
+            ui.edit_field(
+                Field::File,
+                fx,
+                text_y(y),
+                fw,
+                &name,
+                sel.cursor,
+                sel.anchor,
+            );
             ui.font
                 .draw(ui.canvas, fx + fw + pad * 2, text_y(y), &ext, t.dim);
             y += row;
@@ -689,15 +641,15 @@ impl NewImagePopup {
             ui.draw_focus();
         }
         self.hits = hits;
-        if let Some((x, y, codes)) = glyphs {
+        for (x, y, codes, fg) in glyphs {
             let mut grid = Grid {
-                canvas,
-                atlas,
+                canvas: &mut *canvas,
+                atlas: &mut *atlas,
                 cell: cell as u32,
                 origin_x: x,
                 origin_y: y,
             };
-            grid.codes(0, 0, &codes, t.text);
+            grid.codes(0, 0, &codes, fg);
         }
     }
 }
