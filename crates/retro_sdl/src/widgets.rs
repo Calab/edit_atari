@@ -188,24 +188,69 @@ impl<F: Copy + PartialEq> Ui<'_, '_, '_, F> {
     }
 
     pub fn text_field(&mut self, f: F, x: i32, y: i32, w: i32, text: &str) {
+        self.edit_field(f, x, y, w, text, text.len(), None);
+    }
+
+    /// A text field with the cursor at byte `cursor` and, if `anchor` is
+    /// another position, the text between them selected. The text
+    /// scrolls to keep the cursor in view. (ASCII text only.)
+    #[allow(clippy::too_many_arguments)]
+    pub fn edit_field(
+        &mut self,
+        f: F,
+        x: i32,
+        y: i32,
+        w: i32,
+        text: &str,
+        cursor: usize,
+        anchor: Option<usize>,
+    ) {
         let t = &THEME;
         let r = Rect::new(x, y, w.max(10) as u32, self.lh as u32);
         self.canvas.set_draw_color(Color::RGB(0xFF, 0xFF, 0xFF));
         let _ = self.canvas.fill_rect(r);
         self.canvas.set_draw_color(t.border);
         let _ = self.canvas.draw_rect(r);
-        // Show the end of a long path, which is the informative part.
-        let mut shown = text.to_string();
+        // Scroll the start off until the cursor is in view (with the
+        // cursor at the end, that shows the end of a long path, which is
+        // the informative part).
+        let cursor = cursor.min(text.len());
         let room = w - self.pad * 2;
-        while !shown.is_empty() && self.font.measure(&shown) > room {
-            shown.remove(0);
+        let mut skip = 0;
+        while skip < cursor && self.font.measure(&text[skip..cursor]) > room {
+            skip += 1;
+            while !text.is_char_boundary(skip) {
+                skip += 1;
+            }
         }
-        let tw = self.font.draw(self.canvas, x + self.pad, y, &shown, t.text);
+        let shown = &text[skip..];
+        let ox = x + self.pad;
+        self.canvas.set_clip_rect(r);
+        let mut selected = None;
+        if let Some(a) = anchor.map(|a| a.min(text.len())).filter(|&a| a != cursor) {
+            let (lo, hi) = (a.min(cursor).max(skip), a.max(cursor).max(skip));
+            let x0 = ox + self.font.measure(&text[skip..lo]);
+            let x1 = ox + self.font.measure(&text[skip..hi]);
+            selected = Some(((x0 - ox, lo), hi));
+            self.canvas.set_draw_color(t.highlight);
+            let _ = self.canvas.fill_rect(Rect::new(
+                x0,
+                y + 1,
+                (x1 - x0).max(1) as u32,
+                (self.lh - 2) as u32,
+            ));
+        }
+        self.font.draw(self.canvas, ox, y, shown, t.text);
+        if let Some((lo, hi)) = selected {
+            self.font
+                .draw(self.canvas, ox + lo.0, y, &text[lo.1..hi], t.highlight_text);
+        }
         if self.focus == f {
             self.canvas.set_draw_color(t.text);
-            let cx = x + self.pad + tw + 1;
+            let cx = ox + self.font.measure(&text[skip..cursor]) + 1;
             let _ = self.canvas.draw_line((cx, y + 2), (cx, y + self.lh - 3));
         }
+        self.canvas.set_clip_rect(None);
         self.hits.push((r, f, Op::Focus));
         self.ring(f, x, y, x + w);
     }

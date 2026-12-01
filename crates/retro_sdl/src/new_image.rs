@@ -75,6 +75,9 @@ pub struct NewImagePopup {
     /// The file name typed, without the extension; until something is
     /// typed, one made from the volume name.
     file: Option<String>,
+    /// The cursor in the file name, and the other end of the selection.
+    file_cursor: usize,
+    file_anchor: Option<usize>,
     focus: Field,
     /// Why the last Create failed.
     pub error: Option<String>,
@@ -114,6 +117,8 @@ impl NewImagePopup {
             volume: Vec::new(),
             folder: None,
             file: None,
+            file_cursor: 0,
+            file_anchor: None,
             focus: Field::System,
             error: None,
             hits: Vec::new(),
@@ -211,7 +216,81 @@ impl NewImagePopup {
 
     /// Name the file `base` (without the extension).
     pub fn set_base_name(&mut self, base: &str) {
-        self.file = Some(base.chars().filter(|&c| file_char(c)).collect());
+        let name: String = base.chars().filter(|&c| file_char(c)).collect();
+        self.file_cursor = name.len();
+        self.file_anchor = None;
+        self.file = Some(name);
+    }
+
+    /// The file name, made ready for editing: what's shown becomes the
+    /// typed name, with the cursor at its end the first time.
+    fn file_for_edit(&mut self) -> &mut String {
+        if self.file.is_none() {
+            let name = self.base_name();
+            self.file_cursor = name.len();
+            self.file_anchor = None;
+            self.file = Some(name);
+        }
+        self.file.as_mut().expect("just set")
+    }
+
+    /// Delete the selected part of the file name, if any is selected.
+    fn delete_file_selection(&mut self) -> bool {
+        let (cursor, anchor) = (self.file_cursor, self.file_anchor.take());
+        let Some(a) = anchor.filter(|&a| a != cursor) else {
+            return false;
+        };
+        let (lo, hi) = (a.min(cursor), a.max(cursor));
+        self.file_for_edit().replace_range(lo..hi, "");
+        self.file_cursor = lo;
+        true
+    }
+
+    /// An editing key in the file name: arrows, Home and End (with Shift
+    /// to select), Backspace and Delete. Whether it was one.
+    fn edit_file_key(&mut self, k: Keycode, shift: bool) -> bool {
+        let len = self.file_for_edit().len();
+        let cursor = self.file_cursor;
+        let target = match k {
+            Keycode::LEFT => cursor.saturating_sub(1),
+            Keycode::RIGHT => (cursor + 1).min(len),
+            Keycode::HOME => 0,
+            Keycode::END => len,
+            Keycode::BACKSPACE | Keycode::DELETE => {
+                if !self.delete_file_selection() {
+                    let name = self.file_for_edit();
+                    if k == Keycode::BACKSPACE && cursor > 0 {
+                        name.remove(cursor - 1);
+                        self.file_cursor = cursor - 1;
+                    } else if k == Keycode::DELETE && cursor < len {
+                        name.remove(cursor);
+                    }
+                }
+                return true;
+            }
+            _ => return false,
+        };
+        let selection = self.file_anchor.filter(|&a| a != cursor);
+        match (shift, selection) {
+            (true, _) => {
+                self.file_anchor.get_or_insert(cursor);
+                self.file_cursor = target;
+            }
+            // Left and Right with a selection just collapse it.
+            (false, Some(a)) if matches!(k, Keycode::LEFT | Keycode::RIGHT) => {
+                self.file_cursor = if k == Keycode::LEFT {
+                    a.min(cursor)
+                } else {
+                    a.max(cursor)
+                };
+                self.file_anchor = None;
+            }
+            (false, _) => {
+                self.file_cursor = target;
+                self.file_anchor = None;
+            }
+        }
+        true
     }
 
     pub fn folder(&self) -> Option<&Path> {
@@ -293,13 +372,24 @@ impl NewImagePopup {
                 }
             }
             Field::File => {
-                let mut name = self.base_name();
-                for &c in codes {
-                    if file_char(c as char) && name.len() < FILE_MAX {
-                        name.push(c as char);
+                let typed: String = codes
+                    .iter()
+                    .map(|&c| c as char)
+                    .filter(|&c| file_char(c))
+                    .collect();
+                if typed.is_empty() {
+                    return;
+                }
+                self.file_for_edit();
+                self.delete_file_selection();
+                for c in typed.chars() {
+                    let at = self.file_cursor;
+                    let name = self.file_for_edit();
+                    if name.len() < FILE_MAX {
+                        name.insert(at, c);
+                        self.file_cursor = at + 1;
                     }
                 }
-                self.file = Some(name);
             }
             _ => return,
         }
@@ -338,9 +428,7 @@ impl NewImagePopup {
                         self.volume.pop();
                     }
                     Field::File => {
-                        let mut name = self.base_name();
-                        name.pop();
-                        self.file = Some(name);
+                        self.edit_file_key(k, shift);
                     }
                     _ => {}
                 }
@@ -365,9 +453,16 @@ impl NewImagePopup {
                             self.container = c;
                         }
                     }
+                    Field::File => {
+                        self.edit_file_key(k, shift);
+                    }
                     _ => {}
                 }
                 self.settle();
+            }
+            Keycode::HOME | Keycode::END | Keycode::DELETE if self.focus == Field::File => {
+                self.edit_file_key(k, shift);
+                self.error = None;
             }
             _ => {}
         }
@@ -569,7 +664,11 @@ impl NewImagePopup {
             let ext = format!(".{}", self.extension());
             let ew = ui.font.measure(&ext);
             let fw = (ui.font.measure("0") * 24 + pad * 2).min(w - (fx - x0) - pad * 8 - ew);
-            ui.text_field(Field::File, fx, text_y(y), fw, &self.base_name());
+            let (name, cursor, anchor) = match &self.file {
+                Some(f) => (f.clone(), self.file_cursor, self.file_anchor),
+                None => (self.base_name(), self.base_name().len(), None),
+            };
+            ui.edit_field(Field::File, fx, text_y(y), fw, &name, cursor, anchor);
             ui.font
                 .draw(ui.canvas, fx + fw + pad * 2, text_y(y), &ext, t.dim);
             y += row;
