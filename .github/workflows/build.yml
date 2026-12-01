@@ -64,15 +64,15 @@ jobs:
         run: cargo test --workspace
 
       - name: Build
-        run: cargo build --release -p atari_editor
+        run: cargo build --release -p edit-atari
 
       - name: Package
         shell: bash
         run: |
-          version=$(cargo pkgid -p atari_editor | sed 's/.*[#@]//')
-          dir="atari_editor-$version-${{ matrix.name }}"
+          version=$(cargo pkgid -p edit-atari | sed 's/.*[#@]//')
+          dir="edit-atari-$version-${{ matrix.name }}"
           mkdir -p "$dir/fonts"
-          cp LICENSE README.md apps/atari_editor/THIRD_PARTY.txt "$dir/"
+          cp LICENSE README.md apps/edit-atari/THIRD_PARTY.txt "$dir/"
           cp "assets/fonts/atari/EightBit Atari-Regular.ttf" "$dir/fonts/"
           cp "assets/fonts/atari/OFL.txt" "$dir/fonts/EightBit Atari OFL.txt"
           cp "assets/fonts/atari/Atari font license.txt" "$dir/fonts/"
@@ -82,19 +82,19 @@ jobs:
           cp assets/fonts/FNT/* "$dir/fonts/FNT/"
           case "${{ runner.os }}" in
             Linux)
-              cp target/release/atari_editor "$dir/"
-              cp packaging/linux/install.sh packaging/linux/atari_editor.desktop "$dir/"
+              cp target/release/edit-atari "$dir/"
+              cp packaging/linux/install.sh packaging/linux/edit-atari.desktop "$dir/"
               mkdir "$dir/icons"
-              cp assets/icons/atari_editor-*.png "$dir/icons/"
+              cp assets/icons/edit-atari-*.png "$dir/icons/"
               # tar keeps the programs executable.
               tar czf "$dir.tar.gz" "$dir"
               echo "PACKAGE=$dir.tar.gz" >> "$GITHUB_ENV"
-              packaging/linux/build-deb.sh "$version" target/release/atari_editor \
+              packaging/linux/build-deb.sh "$version" target/release/edit-atari \
                 "$dir.deb" "${{ github.server_url }}/${{ github.repository }}"
               echo "INSTALLER=$dir.deb" >> "$GITHUB_ENV"
               ;;
             Windows)
-              cp target/release/atari_editor.exe assets/icons/atari_editor.ico "$dir/"
+              cp target/release/edit-atari.exe assets/icons/edit-atari.ico "$dir/"
               7z a -tzip "$dir.zip" "$dir" > /dev/null
               echo "PACKAGE=$dir.zip" >> "$GITHUB_ENV"
               # Inno Setup is already on the runner.
@@ -102,16 +102,16 @@ jobs:
               MSYS_NO_PATHCONV=1 iscc "/DAppVersion=$version" \
                 "/DStageDir=$(cygpath -w "$PWD/$dir")" \
                 "/DAppURL=${{ github.server_url }}/${{ github.repository }}" \
-                packaging/windows/atari_editor.iss
-              mv "packaging/windows/atari_editor-$version-windows-x86_64-setup.exe" \
+                packaging/windows/edit-atari.iss
+              mv "packaging/windows/edit-atari-$version-windows-x86_64-setup.exe" \
                 "$dir-setup.exe"
               echo "INSTALLER=$dir-setup.exe" >> "$GITHUB_ENV"
               ;;
             macOS)
               app="$dir/Edit Atari.app/Contents"
               mkdir -p "$app/MacOS" "$app/Resources"
-              cp target/release/atari_editor "$app/MacOS/"
-              cp assets/icons/atari_editor.icns "$app/Resources/"
+              cp target/release/edit-atari "$app/MacOS/"
+              cp assets/icons/edit-atari.icns "$app/Resources/"
               # Inside the app too, so View > Fonts finds them wherever
               # the app is moved to.
               cp -R assets/fonts/FNT "$app/Resources/"

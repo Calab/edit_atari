@@ -4,7 +4,7 @@ members = [
     "crates/retro_core",
     "crates/atari",
     "crates/retro_sdl",
-    "apps/atari_editor",
+    "apps/edit-atari",
     "tools/fontgen",
 ]
 

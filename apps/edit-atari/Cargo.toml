@@ -1,5 +1,5 @@
 [package]
-name = "atari_editor"
+name = "edit-atari"
 description = "A text editor for Atari 8-bit ATASCII files"
 authors.workspace = true
 edition.workspace = true

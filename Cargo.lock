@@ -27,17 +27,6 @@ version = "1.0.0"
 source = "git+https://github.com/Calab/atari-disk?tag=v1.0.0#954952b4f2b2472603119e02e482b1a8e42e8178"
 
 [[package]]
-name = "atari_editor"
-version = "1.5.0"
-dependencies = [
- "atari",
- "atari-disk",
- "retro_core",
- "retro_sdl",
- "winresource",
-]
-
-[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -111,6 +100,17 @@ dependencies = [
  "block2",
  "libc",
  "objc2",
+]
+
+[[package]]
+name = "edit-atari"
+version = "1.5.0"
+dependencies = [
+ "atari",
+ "atari-disk",
+ "retro_core",
+ "retro_sdl",
+ "winresource",
 ]
 
 [[package]]

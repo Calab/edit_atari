@@ -300,19 +300,19 @@ Download the package for your computer from the
 
 | Package                                               | For                                                    |
 |-------------------------------------------------------|--------------------------------------------------------|
-| `atari_editor-1.5.0-windows-x86_64-setup.exe`         | Windows 10 and 11: installer                           |
-| `atari_editor-1.5.0-windows-x86_64.zip`               | Windows 10 and 11: unzip and run, nothing installed    |
-| `atari_editor-1.5.0-macos-apple-silicon.dmg`          | Macs with M1 or later chips, macOS 11 or later         |
-| `atari_editor-1.5.0-macos-intel.dmg`                  | Older Macs with Intel processors, macOS 10.13 or later |
-| `atari_editor-1.5.0-linux-x86_64.deb`                 | 64-bit Debian, Ubuntu, Mint and the like: installer    |
-| `atari_editor-1.5.0-linux-x86_64.tar.gz`              | Any 64-bit Linux: unpack and run `install.sh`          |
+| `edit-atari-1.5.0-windows-x86_64-setup.exe`         | Windows 10 and 11: installer                           |
+| `edit-atari-1.5.0-windows-x86_64.zip`               | Windows 10 and 11: unzip and run, nothing installed    |
+| `edit-atari-1.5.0-macos-apple-silicon.dmg`          | Macs with M1 or later chips, macOS 11 or later         |
+| `edit-atari-1.5.0-macos-intel.dmg`                  | Older Macs with Intel processors, macOS 10.13 or later |
+| `edit-atari-1.5.0-linux-x86_64.deb`                 | 64-bit Debian, Ubuntu, Mint and the like: installer    |
+| `edit-atari-1.5.0-linux-x86_64.tar.gz`              | Any 64-bit Linux: unpack and run `install.sh`          |
 
 (The Mac `.zip` packages are there too, for anyone who prefers them.)
 
 - **Windows**: run the setup program and follow the steps. It adds *Edit
   Atari* to the Start menu (and, if you ask, the desktop), and can be
   removed in Settings > Apps. Or unzip the `.zip` anywhere and run
-  `atari_editor.exe`. The program isn't signed, so the first time Windows
+  `edit-atari.exe`. The program isn't signed, so the first time Windows
   SmartScreen may say it "protected your PC": choose *More info*, then
   *Run anyway*.
 - **macOS**: open the `.dmg` and drag *Edit Atari* to Applications. The app
@@ -320,12 +320,12 @@ Download the package for your computer from the
   open *System Settings > Privacy & Security*, scroll down and click
   *Open Anyway* (on older macOS, right-click the app and choose *Open*).
 - **Linux, `.deb`**: double-click it, or run
-  `sudo apt install ./atari_editor-1.5.0-linux-x86_64.deb`. *Edit Atari*
-  appears in the applications menu; `sudo apt remove atari-editor`
+  `sudo apt install ./edit-atari-1.5.0-linux-x86_64.deb`. *Edit Atari*
+  appears in the applications menu; `sudo apt remove edit-atari`
   removes it. It also installs the EightBit Atari font for all programs.
 - **Linux, `.tar.gz`**: unpack it and run `./install.sh` in its folder.
   That puts the program in `~/.local/bin` and adds *Edit Atari* to your
-  applications menu with its icon. Or just run `./atari_editor` from the
+  applications menu with its icon. Or just run `./edit-atari` from the
   folder.
 
 There is no Snap package: Snaps can't reach network drives or folders
@@ -339,7 +339,7 @@ in files saved with File > Export as *Atari Font*.
 ## Usage
 
 ```
-atari_editor FILE.LST
+edit-atari FILE.LST
 ```
 
 If the file doesn't exist it is created when you save (Ctrl+S). You can also
@@ -350,10 +350,10 @@ start the editor without a file and use File > Open.
 Install Rust from <https://rustup.rs> and CMake, then:
 
 ```
-cargo build --release -p atari_editor
+cargo build --release -p edit-atari
 ```
 
-The program is written to `target/release/atari_editor`. SDL2 is compiled
+The program is written to `target/release/edit-atari`. SDL2 is compiled
 from source and linked in, so the result doesn't need SDL installed.
 
 On Linux, building SDL needs the X11/Wayland/audio development packages; see
@@ -366,7 +366,7 @@ macOS) are the Atari font's `A` in the default colours, made with:
 
 ```
 cargo run -p fontgen -- icon crates/atari/src/font_atascii.bin 41 1A55A8 8CC4FF \
-    assets/icons/atari_editor
+    assets/icons/edit-atari
 ```
 
 ### Developing in VS Code
@@ -383,7 +383,7 @@ choose a file" in the Run and Debug view.
 | `crates/retro_core` | Machine-independent editor: document, layout, keyboard and disk image interfaces          |
 | `crates/retro_sdl`  | SDL2 window, drawing, sound and settings, shared by all machines                          |
 | `crates/atari`      | Atari specifics: ATASCII, character set, keyboard rules, key click                        |
-| `apps/atari_editor` | The Atari editor program, and its disk images (through the atari-disk library)            |
+| `apps/edit-atari` | The Atari editor program, and its disk images (through the atari-disk library)            |
 | `tools/fontgen`     | Converts the pixel TrueType font into the built-in 8x8 character set, and makes the icons |
 | `assets/`           | Fonts and program icons                                                                   |
 | `packaging/`        | Release extras: Linux menu entry, .deb and installer, Windows Inno Setup script, macOS app details                         |
@@ -419,6 +419,6 @@ any pixels, and were checked by eye.
   `assets/fonts/ui/OFL.txt`) is used instead.
 - The libraries built into the program (SDL2 and Rust crates) are under
   permissive licences (Zlib, MIT, Apache-2.0); they're listed in
-  `apps/atari_editor/THIRD_PARTY.txt`. Regenerate it with
+  `apps/edit-atari/THIRD_PARTY.txt`. Regenerate it with
   `tools/third_party.sh` after changing dependencies.
 - All of these are shown in the editor under Help > Licensing.

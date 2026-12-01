@@ -2,7 +2,7 @@
 //! macOS, link clang's runtime library.
 
 fn main() {
-    println!("cargo:rerun-if-changed=../../assets/icons/atari_editor.ico");
+    println!("cargo:rerun-if-changed=../../assets/icons/edit-atari.ico");
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if target_os == "macos" {
         link_clang_runtime();
@@ -10,7 +10,7 @@ fn main() {
     #[cfg(windows)]
     if target_os == "windows" {
         let mut res = winresource::WindowsResource::new();
-        res.set_icon("../../assets/icons/atari_editor.ico");
+        res.set_icon("../../assets/icons/edit-atari.ico");
         res.set("ProductName", "Edit Atari");
         res.set("FileDescription", "Edit Atari");
         if let Err(e) = res.compile() {

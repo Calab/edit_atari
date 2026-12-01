@@ -253,6 +253,9 @@ pub struct App {
 
 impl App {
     pub fn new(mut spec: AppSpec) -> Self {
+        if let Some(legacy) = spec.legacy_app_id {
+            Config::migrate_legacy(legacy, spec.app_id);
+        }
         let config = Config::load(spec.app_id);
         let charset = config.charset.min(spec.machine.charsets().len() - 1);
         spec.machine.set_charset(charset);

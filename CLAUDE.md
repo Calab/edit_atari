@@ -13,14 +13,14 @@ call with examples: read `~/Coding/atari-disk/src/volume.rs` first, or
 run `cargo doc --open` there. Its `CLAUDE.md` and `tmp/API.md` hold the
 decisions behind it. Change the crate there, not here.
 
-It's a dependency of `apps/atari_editor` from GitHub (a path dependency
+It's a dependency of `apps/edit-atari` from GitHub (a path dependency
 would break this repository's GitHub builds). `Cargo.lock` pins one
 commit: after Steve pushes a change to atari-disk, run
 `cargo update -p atari-disk` here to pick it up.
 
 **Where the code is:** `retro_core::disk` is the machine-neutral
 interface (`DiskImages`, `DiskVolume`). The Atari version, the only
-code that uses atari-disk, is `apps/atari_editor/src/disk.rs`. The
+code that uses atari-disk, is `apps/edit-atari/src/disk.rs`. The
 pages are in `crates/retro_sdl`: `image_page.rs` (Open from Image and
 Save to Image, with the Create Directory pop-up), `new_image.rs` (the
 New Image pop-up), `source.rs` (a document's file, or file in an

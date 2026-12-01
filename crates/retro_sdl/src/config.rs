@@ -210,6 +210,16 @@ fn color_text(c: Option<(u8, u8)>) -> String {
     c.map(|(h, l)| format!("{h},{l}")).unwrap_or_default()
 }
 
+/// Copy `old` to `new` when `old` is a file and `new` does not exist yet.
+fn copy_if_missing(old: &std::path::Path, new: &std::path::Path) {
+    if old != new && old.is_file() && !new.exists() {
+        if let Some(dir) = new.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::copy(old, new);
+    }
+}
+
 impl Config {
     pub fn path(app_id: &str) -> Option<PathBuf> {
         let env = |k: &str| {
@@ -225,6 +235,15 @@ impl Config {
             env("XDG_CONFIG_HOME").or_else(|| env("HOME").map(|h| h.join(".config")))?
         };
         Some(base.join(app_id).join("settings.txt"))
+    }
+
+    /// Copy the settings file from an older folder name to the current one,
+    /// but only when the current one has none yet. Failures are ignored.
+    pub fn migrate_legacy(legacy_id: &str, app_id: &str) {
+        let (Some(old), Some(new)) = (Self::path(legacy_id), Self::path(app_id)) else {
+            return;
+        };
+        copy_if_missing(&old, &new);
     }
 
     /// Load settings; missing or unreadable values fall back to defaults.
@@ -737,5 +756,23 @@ mod tests {
         assert!(!c.line_warning_on);
         assert_eq!(c.line_warning, DEFAULT_LINE_WARNING);
         assert_eq!(c.warning_column(), None);
+    }
+    #[test]
+    fn legacy_settings_are_copied_once() {
+        let dir = std::env::temp_dir().join(format!("retro_sdl_migrate_{}", std::process::id()));
+        let (old, new) = (dir.join("old/settings.txt"), dir.join("new/settings.txt"));
+        std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+        std::fs::write(&old, "first").unwrap();
+        copy_if_missing(&old, &new);
+        assert_eq!(std::fs::read_to_string(&new).unwrap(), "first");
+        // An existing new file is never overwritten, and the old one stays.
+        std::fs::write(&old, "second").unwrap();
+        copy_if_missing(&old, &new);
+        assert_eq!(std::fs::read_to_string(&new).unwrap(), "first");
+        assert!(old.is_file());
+        // No old file: nothing happens.
+        copy_if_missing(&dir.join("missing.txt"), &dir.join("other/settings.txt"));
+        assert!(!dir.join("other").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

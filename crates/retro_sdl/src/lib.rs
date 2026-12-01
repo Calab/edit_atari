@@ -1,6 +1,6 @@
 //! SDL2 front end shared by the retro text editors.
 //!
-//! A machine-specific program (e.g. `atari_editor`) fills in an [`AppSpec`]
+//! A machine-specific program (e.g. `edit-atari`) fills in an [`AppSpec`]
 //! and calls [`run`]. Everything here is machine-independent.
 
 mod app;
@@ -62,8 +62,12 @@ fn window_icon(spec: &AppSpec) -> Option<sdl2::surface::Surface<'static>> {
 pub struct AppSpec {
     /// Program name and window title, e.g. "Edit Atari".
     pub title: &'static str,
-    /// Folder name for settings, e.g. "atari_editor".
+    /// Folder name for settings, e.g. "edit-atari".
     pub app_id: &'static str,
+    /// The folder name an earlier version used for settings, if it changed.
+    /// Its settings file is copied to the new folder the first time it is
+    /// missing there (the old file is left in place).
+    pub legacy_app_id: Option<&'static str>,
     pub machine: Box<dyn Machine>,
     /// The disk images the machine reads, for File > Open from Image and
     /// Save to Image. Without them, those menu items aren't shown.

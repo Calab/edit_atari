@@ -1,6 +1,6 @@
 //! Atari 8-bit ATASCII text editor.
 //!
-//! Usage: atari_editor [FILE]
+//! Usage: edit-atari [FILE]
 
 // Don't open a console window alongside the editor on Windows.
 #![cfg_attr(windows, windows_subsystem = "windows")]
@@ -260,7 +260,9 @@ fn main() -> ExitCode {
     let file = std::env::args_os().nth(1).map(PathBuf::from);
     let spec = AppSpec {
         title: "Edit Atari",
-        app_id: "atari_editor",
+        app_id: "edit-atari",
+        // Versions up to 1.5.0 kept their settings under this name.
+        legacy_app_id: Some("atari_editor"),
         machine: Box::new(Atari::default()),
         disks: Some(Box::new(disk::AtariDisks)),
         keyboard: Box::new(AtariKeyboard::new()),
@@ -297,7 +299,7 @@ fn main() -> ExitCode {
     match retro_sdl::run(spec, file) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("atari_editor: {e}");
+            eprintln!("edit-atari: {e}");
             ExitCode::FAILURE
         }
     }

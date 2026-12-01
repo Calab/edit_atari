@@ -8,8 +8,8 @@
             "type": "lldb",
             "request": "launch",
             "cargo": {
-                "args": ["build", "-p", "atari_editor", "--bin=atari_editor"],
-                "filter": { "name": "atari_editor", "kind": "bin" }
+                "args": ["build", "-p", "edit-atari", "--bin=edit-atari"],
+                "filter": { "name": "edit-atari", "kind": "bin" }
             },
             "args": ["${workspaceFolder}/samples/SAMPLE.LST"],
             "cwd": "${workspaceFolder}"
@@ -19,8 +19,8 @@
             "type": "lldb",
             "request": "launch",
             "cargo": {
-                "args": ["build", "-p", "atari_editor", "--bin=atari_editor"],
-                "filter": { "name": "atari_editor", "kind": "bin" }
+                "args": ["build", "-p", "edit-atari", "--bin=edit-atari"],
+                "filter": { "name": "edit-atari", "kind": "bin" }
             },
             "args": ["${input:fileToEdit}"],
             "cwd": "${workspaceFolder}"
