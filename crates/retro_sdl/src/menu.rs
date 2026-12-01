@@ -54,6 +54,8 @@ pub enum Command {
     /// The bytes Save would write, as a read-only hex dump.
     ToggleHex,
     KeyHelp,
+    /// Copy the sample files to a folder the user picks.
+    CopySamples,
     FileTypes,
     Licensing,
     /// Open the program's releases page on GitHub in the browser.
@@ -167,6 +169,7 @@ pub fn menus(alt_charset: Option<&'static str>, recent: &[String], images: bool)
             title: "&Help",
             items: vec![
                 item("&Keyboard Help", "F1", KeyHelp),
+                item("Copy &Samples...", "", CopySamples),
                 item("&File Types", "", FileTypes),
                 SEP,
                 item("&Licensing", "", Licensing),

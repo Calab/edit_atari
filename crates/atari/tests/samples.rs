@@ -1,4 +1,4 @@
-//! Real programs from `samples/`, one folder per language.
+//! Real programs from `private/samples/`, one folder per language.
 //!
 //! The samples are other people's programs and are kept out of git, so
 //! these tests pass (with a note) when a folder is missing, as in CI.
@@ -13,7 +13,7 @@ use retro_core::FileFormat;
 
 fn samples(dir: &str) -> Vec<PathBuf> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../samples")
+        .join("../../private/samples")
         .join(dir);
     let Ok(entries) = std::fs::read_dir(&root) else {
         eprintln!("skipping: no samples in {}", root.display());
@@ -234,7 +234,7 @@ fn microsoft_basic_programs_list() {
     // MSLOCK is MSTEST saved with SAVE ... LOCK: it lists the same.
     let read = |name: &str| {
         let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../samples/Microsoft BASIC")
+            .join("../../private/samples/Microsoft BASIC")
             .join(name);
         std::fs::read(p).ok()
     };
@@ -394,14 +394,14 @@ fn exports_read_back_exactly() {
 fn export_test_set() {
     use atari::Atari;
     use retro_core::Machine;
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../samples");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../private/samples");
     let read = |name: &str| std::fs::read(root.join(name)).ok();
     let (Some(atari_txt), Some(ascii), Some(unicode)) = (
         read("Atari.txt"),
         read("Atari ASCII.txt"),
         read("Atari Unicode.txt"),
     ) else {
-        eprintln!("skipping: no export test set in samples/");
+        eprintln!("skipping: no export test set in private/samples/");
         return;
     };
     let atari = Atari::default();

@@ -80,6 +80,8 @@ jobs:
           # Atari .FNT fonts for View > Fonts.
           mkdir "$dir/fonts/FNT"
           cp assets/fonts/FNT/* "$dir/fonts/FNT/"
+          # Example files, for the user to open.
+          cp -r samples "$dir/"
           case "${{ runner.os }}" in
             Linux)
               cp target/release/edit-atari "$dir/"
@@ -115,6 +117,7 @@ jobs:
               # Inside the app too, so View > Fonts finds them wherever
               # the app is moved to.
               cp -R assets/fonts/FNT "$app/Resources/"
+              cp -r samples "$app/Resources/"
               sed -e "s/MACOS_MIN/$MACOSX_DEPLOYMENT_TARGET/g" -e "s/VERSION/$version/g" \
                 packaging/macos/Info.plist > "$app/Info.plist"
               # Ad-hoc signature (not notarized): macOS still asks the
@@ -123,9 +126,9 @@ jobs:
               ditto -c -k --keepParent "$dir" "$dir.zip"
               echo "PACKAGE=$dir.zip" >> "$GITHUB_ENV"
               # Disk image: the app, a shortcut to Applications to drag it
-              # onto, and the fonts folder.
+              # onto, the samples and the fonts folder.
               dmg=$(mktemp -d)
-              cp -R "$dir/Edit Atari.app" "$dir/fonts" "$dir/LICENSE" "$dmg/"
+              cp -R "$dir/Edit Atari.app" "$dir/fonts" "$dir/samples" "$dir/LICENSE" "$dmg/"
               ln -s /Applications "$dmg/Applications"
               hdiutil create -volname "Edit Atari" -srcfolder "$dmg" \
                 -ov -format UDZO "$dir.dmg"

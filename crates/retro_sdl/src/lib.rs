@@ -419,6 +419,10 @@ pub fn run(spec: AppSpec, file: Option<PathBuf>) -> Result<(), String> {
         let path = std::env::var_os("RETRO_EDITOR_NEW_IMAGE_TO").map(Into::into);
         app.test_new_image(&keys, path);
     }
+    // Help > Copy Samples into this folder, without the folder dialog.
+    if let Some(dir) = std::env::var_os("RETRO_EDITOR_COPY_SAMPLES") {
+        app.test_copy_samples(std::path::Path::new(&dir));
+    }
     // Type this text, then File > Save (as Ctrl+S does).
     if let Ok(text) = std::env::var("RETRO_EDITOR_TYPE_AND_SAVE") {
         let frame = app.frame(canvas.output_size()?);

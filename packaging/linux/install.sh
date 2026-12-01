@@ -15,6 +15,9 @@ install -m 755 edit-atari "$HOME/.local/bin/edit-atari"
 # Atari fonts for View > Fonts.
 mkdir -p "$data/edit-atari/fonts"
 cp fonts/FNT/* "$data/edit-atari/fonts/"
+# The sample files, for Help > Copy Samples.
+mkdir -p "$data/edit-atari/samples"
+cp samples/* "$data/edit-atari/samples/"
 for size in 16 32 48 64 128 256 512; do
     dir="$data/icons/hicolor/${size}x${size}/apps"
     mkdir -p "$dir"

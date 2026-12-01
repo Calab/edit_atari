@@ -85,6 +85,16 @@ enum FileJobKind {
     ChooseImage,
     /// The folder a new, blank disk image is saved in.
     NewImageFolder,
+    /// The folder Help > Copy Samples puts the samples in.
+    SamplesFolder,
+}
+
+/// Help > Copy Samples: the files to copy once the user has said what to
+/// do about the ones that differ.
+struct SamplesCopy {
+    folder: PathBuf,
+    missing: Vec<(PathBuf, PathBuf)>,
+    differ: Vec<(PathBuf, PathBuf)>,
 }
 
 /// The forms File > Export writes.
@@ -211,6 +221,8 @@ pub struct App {
     pub fonts: Option<FontsPage>,
     /// The Open from Image page, when open.
     pub image_page: Option<ImagePage>,
+    /// Help > Copy Samples, waiting for "Replace samples?".
+    pending_samples: Option<SamplesCopy>,
     /// A new, blank image waiting for the Save dialog to say where it
     /// goes.
     pub menus: Vec<Menu>,
@@ -309,6 +321,7 @@ impl App {
             print: None,
             fonts: None,
             image_page: None,
+            pending_samples: None,
             menus,
             context_menu: menu::context_menu(),
             menu: MenuState::default(),
@@ -761,6 +774,82 @@ impl App {
         d
     }
 
+    /// Help > Copy Samples: the samples go in a folder named for the
+    /// program inside the one chosen. Files already there are left alone
+    /// if they're the same; if any differ, ask before replacing them.
+    fn copy_samples(&mut self, parent: &Path) {
+        let Some(from) = bundled_samples(self.spec.app_id) else {
+            return;
+        };
+        let name = format!("{} Samples", self.spec.title);
+        let folder = parent.join(&name);
+        let mut files: Vec<PathBuf> = match std::fs::read_dir(&from) {
+            Ok(list) => list
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_file())
+                .collect(),
+            Err(e) => {
+                self.dialog = Some(Dialog::notice(
+                    "Samples",
+                    &format!("Can't read the samples: {e}"),
+                ));
+                return;
+            }
+        };
+        files.sort();
+        let mut copy = SamplesCopy {
+            folder: folder.clone(),
+            missing: Vec::new(),
+            differ: Vec::new(),
+        };
+        for src in files {
+            let Some(file) = src.file_name() else {
+                continue;
+            };
+            let to = folder.join(file);
+            match std::fs::read(&to) {
+                Err(_) => copy.missing.push((src, to)),
+                Ok(have) if std::fs::read(&src).is_ok_and(|s| s == have) => {}
+                Ok(_) => copy.differ.push((src, to)),
+            }
+        }
+        if copy.differ.is_empty() {
+            self.finish_copy_samples(copy);
+            return;
+        }
+        let names: Vec<String> = copy
+            .differ
+            .iter()
+            .filter_map(|(_, to)| to.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .collect();
+        self.dialog = Some(Dialog::replace_samples(&name, &names));
+        self.pending_samples = Some(copy);
+    }
+
+    /// Test hook: Help > Copy Samples into `parent`.
+    pub fn test_copy_samples(&mut self, parent: &Path) {
+        self.copy_samples(parent);
+    }
+
+    /// Copy the files `copy` lists (the missing ones, and those to be
+    /// replaced), and say what was done.
+    fn finish_copy_samples(&mut self, copy: SamplesCopy) {
+        let place = copy.folder.display().to_string();
+        let done = std::fs::create_dir_all(&copy.folder).and_then(|()| {
+            copy.missing
+                .iter()
+                .try_for_each(|(from, to)| std::fs::copy(from, to).map(|_| ()))
+        });
+        let text = match done {
+            Err(e) => format!("Can't copy the samples to {place}: {e}"),
+            Ok(()) if copy.missing.is_empty() => format!("The samples are already in {place}."),
+            Ok(()) => format!("Copied {} files to {place}.", copy.missing.len()),
+        };
+        self.dialog = Some(Dialog::notice("Samples", &text));
+    }
+
     /// Remember the folder of a file just opened or saved.
     fn note_folder(&mut self, path: &Path) {
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -842,6 +931,14 @@ impl App {
                 };
                 self.in_start_dir(d, false)
             }
+            FileJobKind::SamplesFolder => {
+                let mut d = rfd::FileDialog::new().set_title("Copy Samples To");
+                let docs = home_dir().map(|h| h.join("Documents"));
+                if let Some(dir) = docs.filter(|d| d.is_dir()).or_else(home_dir) {
+                    d = d.set_directory(dir);
+                }
+                d
+            }
             FileJobKind::Folder => {
                 let mut d = rfd::FileDialog::new().set_title("Default Folder");
                 if let Some(dir) = self.config.start_dir() {
@@ -861,7 +958,9 @@ impl App {
                 | FileJobKind::Import
                 | FileJobKind::Font(_)
                 | FileJobKind::ChooseImage => d.pick_file(),
-                FileJobKind::Folder | FileJobKind::NewImageFolder => d.pick_folder(),
+                FileJobKind::Folder | FileJobKind::SamplesFolder | FileJobKind::NewImageFolder => {
+                    d.pick_folder()
+                }
             });
         };
         if cfg!(target_os = "macos") {
@@ -917,6 +1016,7 @@ impl App {
                     p.focus_on(fonts_page::Field::Browse(i));
                 }
             }
+            (FileJobKind::SamplesFolder, Some(dir)) => self.copy_samples(&dir),
             (FileJobKind::Folder, Some(dir)) => {
                 self.config.default_dir = dir.to_string_lossy().into_owned();
                 self.config.dir_mode = DirMode::Fixed;
@@ -1367,6 +1467,16 @@ impl App {
                 } else if let Some(source) = &self.source {
                     // Keep mine: don't ask again until it changes again.
                     self.disk_stamp = Self::stamp(source.host());
+                }
+            }
+            Purpose::ReplaceSamples => {
+                if let Some(mut copy) = self.pending_samples.take()
+                    && button < 2
+                {
+                    if button == 0 {
+                        copy.missing.append(&mut copy.differ);
+                    }
+                    self.finish_copy_samples(copy);
                 }
             }
             Purpose::ReplaceInImage => {
@@ -3143,6 +3253,7 @@ impl App {
                     | ToggleWrap
                     | Quit
                     | KeyHelp
+                    | CopySamples
                     | FileTypes
                     | Licensing
                     | GitHubRelease
@@ -3279,6 +3390,15 @@ impl App {
                 self.overlay = Overlay::Help;
                 self.overlay_top = 0;
             }
+            CopySamples => match bundled_samples(self.spec.app_id) {
+                Some(_) => self.start_file_job(FileJobKind::SamplesFolder),
+                None => {
+                    self.dialog = Some(Dialog::notice(
+                        "Samples",
+                        "The sample files aren't installed with this copy of the program.",
+                    ));
+                }
+            },
             FileTypes => {
                 self.overlay = Overlay::FileTypes;
                 self.overlay_top = 0;
@@ -4119,6 +4239,31 @@ fn bundled_fonts(app_id: &str) -> Option<PathBuf> {
         // Where the Linux .deb package puts them.
         Some(PathBuf::from("/usr/share").join(app_id).join("fonts")),
         Some(dir.join("../../assets/fonts/FNT")),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|d| d.is_dir())
+    .map(|d| d.canonicalize().unwrap_or(d))
+}
+
+/// The folder of sample files that came with the program: beside the
+/// program (`samples`, Windows and the Linux .tar.gz), in a Mac app's
+/// Resources, where `install.sh` or the Linux .deb package puts them
+/// (`~/.local/share/<app>/samples`, `/usr/share/<app>/samples`), or, for a
+/// build run from the source, the source's `samples`.
+fn bundled_samples(app_id: &str) -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")));
+    [
+        Some(dir.join("samples")),
+        Some(dir.join("../Resources/samples")),
+        data.map(|d| d.join(app_id).join("samples")),
+        Some(PathBuf::from("/usr/share").join(app_id).join("samples")),
+        Some(dir.join("../../samples")),
     ]
     .into_iter()
     .flatten()

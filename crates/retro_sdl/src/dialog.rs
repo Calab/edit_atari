@@ -53,6 +53,9 @@ pub enum Purpose {
     OverwriteChanged,
     /// The name is already in the disk image: Replace / Cancel.
     ReplaceInImage,
+    /// Sample files in the folder differ from the program's: Replace All /
+    /// Keep Mine (copy only the missing ones) / Cancel.
+    ReplaceSamples,
 }
 
 pub struct Dialog {
@@ -103,6 +106,32 @@ impl Dialog {
             buttons: vec!["Replace", "Cancel"],
             focus: 1,
             cancel: 1,
+            button_rects: Vec::new(),
+        }
+    }
+
+    /// Buttons: 0 = Replace All, 1 = Keep Mine, 2 = Cancel. `names` are
+    /// the files that differ.
+    pub fn replace_samples(folder: &str, names: &[String]) -> Self {
+        const SHOWN: usize = 6;
+        let mut list = names
+            .iter()
+            .take(SHOWN)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n");
+        if names.len() > SHOWN {
+            list.push_str(&format!("\nand {} more", names.len() - SHOWN));
+        }
+        Self {
+            purpose: Purpose::ReplaceSamples,
+            title: "Replace samples?".into(),
+            text: format!(
+                "These files in {folder} differ from the samples:\n{list}\n\nReplace them? Keep Mine copies only the missing files."
+            ),
+            buttons: vec!["Replace All", "Keep Mine", "Cancel"],
+            focus: 2,
+            cancel: 2,
             button_rects: Vec::new(),
         }
     }
@@ -290,7 +319,9 @@ impl Dialog {
         canvas.set_blend_mode(BlendMode::NONE);
 
         let lh = font.line_height();
-        let lines: Vec<&str> = self.text.lines().collect();
+        // Long lines wrap, so a dialog is never wider than the window.
+        let max_w = (width as i32 - pad * 16).max(lh * 8);
+        let lines = wrap(font, &self.text, max_w);
         let button_w: Vec<i32> = self
             .buttons
             .iter()
@@ -364,6 +395,48 @@ impl Dialog {
             }
         }
     }
+}
+
+/// `text`'s lines, each wrapped at spaces to fit `max_w` pixels (a word
+/// wider than that is broken); a wrapped line's continuation keeps its
+/// indent. Lines that fit are left exactly as they are.
+fn wrap(font: &mut UiFont, text: &str, max_w: i32) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if font.measure_marked(line) <= max_w {
+            out.push(line.to_string());
+            continue;
+        }
+        let indent: String = line.chars().take_while(|&c| c == ' ').collect();
+        let mut cur = String::new();
+        for word in line.split_whitespace() {
+            let candidate = if cur.is_empty() {
+                format!("{indent}{word}")
+            } else {
+                format!("{cur} {word}")
+            };
+            if !cur.is_empty() && font.measure_marked(&candidate) > max_w {
+                out.push(std::mem::take(&mut cur));
+                cur = format!("{indent}{word}");
+            } else {
+                cur = candidate;
+            }
+            // A word wider than the dialog (a long path) is broken.
+            while font.measure_marked(&cur) > max_w && !cur.trim_start().contains(' ') {
+                let mut cut = cur.chars().count().saturating_sub(1);
+                while cut > 1
+                    && font.measure_marked(&cur.chars().take(cut).collect::<String>()) > max_w
+                {
+                    cut -= 1;
+                }
+                let rest: String = cur.chars().skip(cut).collect();
+                out.push(cur.chars().take(cut).collect());
+                cur = format!("{indent}{rest}");
+            }
+        }
+        out.push(cur);
+    }
+    out
 }
 
 /// Editor line numbers for a message: the first eight, then "...".

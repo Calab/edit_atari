@@ -22,6 +22,11 @@ done
 # The EightBit Atari font, for other programs.
 install -D -m 644 "assets/fonts/atari/EightBit Atari-Regular.ttf" \
     "$root/usr/share/fonts/truetype/edit-atari/EightBit Atari-Regular.ttf"
+# Example files (Help > Copy Samples copies them somewhere the user can
+# reach; the program looks in /usr/share/edit-atari/samples).
+for f in samples/*; do
+    install -D -m 644 "$f" "$root/usr/share/edit-atari/samples/$(basename "$f")"
+done
 doc="$root/usr/share/doc/edit-atari"
 install -D -m 644 LICENSE "$doc/copyright"
 install -m 644 README.md apps/edit-atari/THIRD_PARTY.txt "$doc/"

@@ -1,7 +1,7 @@
 ; Inno Setup script for the Windows installer. The workflow runs:
 ;   iscc /DAppVersion=1.6.0 /DStageDir=<folder> /DAppURL=<url> edit-atari.iss
-; StageDir holds edit-atari.exe, the documents and the fonts folder
-; (the same layout as the .zip package).
+; StageDir holds edit-atari.exe, the documents and the fonts and samples
+; folders (the same layout as the .zip package).
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -53,9 +53,12 @@ Source: "{#StageDir}\THIRD_PARTY.txt"; DestDir: "{app}"; Flags: ignoreversion
 ; Atari fonts for View > Fonts (the program looks in fonts\FNT beside itself),
 ; and the EightBit Atari font to install by hand.
 Source: "{#StageDir}\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs
+; Example files for the user to open.
+Source: "{#StageDir}\samples\*"; DestDir: "{app}\samples"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{autoprograms}\Edit Atari"; Filename: "{app}\edit-atari.exe"
+Name: "{autoprograms}\Edit Atari Samples"; Filename: "{app}\samples"
 Name: "{autodesktop}\Edit Atari"; Filename: "{app}\edit-atari.exe"; Tasks: desktopicon
 
 [Run]
