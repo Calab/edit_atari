@@ -218,6 +218,14 @@ pub trait DiskVolume {
     /// Make a directory (the last name in `path`) inside an existing one.
     fn make_dir(&mut self, path: &[Vec<u8>], when: Option<DateTime>) -> DiskResult<()>;
 
+    /// Give the file or directory at `path` a new name (the name only: it
+    /// stays where it is). A locked entry is refused.
+    fn rename(&mut self, path: &[Vec<u8>], new_name: &[u8]) -> DiskResult<()>;
+
+    /// Delete the file or empty directory at `path`, freeing its space. A
+    /// locked entry or a directory with files in it is refused.
+    fn delete(&mut self, path: &[Vec<u8>]) -> DiskResult<()>;
+
     /// Is `name` allowed for a new file or directory? `Err` says why not.
     fn check_name(&self, name: &[u8]) -> DiskResult<()>;
 

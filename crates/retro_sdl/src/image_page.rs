@@ -38,6 +38,9 @@ pub enum Field {
     Choose,
     NewDir,
     NewImage,
+    /// Rename or delete the selected file or directory.
+    Rename,
+    Delete,
     /// Open, or Save.
     Go,
     Cancel,
@@ -46,6 +49,8 @@ pub enum Field {
 const CHOOSE: &str = "Choose Image...";
 const NEW_DIR: &str = "Create Directory...";
 const NEW_IMAGE: &str = "New Image...";
+const RENAME: &str = "Rename...";
+const DELETE: &str = "Delete...";
 const CANCEL: &str = "Cancel";
 
 /// The longest name: 8 characters, a dot and 3 more.
@@ -78,10 +83,16 @@ pub enum Action {
     /// Make the directory named in the Create Directory pop-up, inside
     /// the directory shown.
     MakeDir,
+    /// Give the selected entry the name typed in the Rename pop-up.
+    Rename,
+    /// Delete the entry the Delete pop-up asked about.
+    Delete,
     /// Open the New Image pop-up (the app knows the choices).
     OpenNewImage,
     /// Make the image chosen in the New Image pop-up.
     CreateImage,
+    /// Choose the folder for the new image (the OS folder dialog).
+    ChooseImageFolder,
     Close,
 }
 
@@ -91,7 +102,23 @@ pub struct NewDirPopup {
     pub name: Vec<u8>,
     cursor: usize,
     pub error: Option<String>,
-    /// Create (true) and Cancel (false), from the last draw.
+    /// Renaming (not creating): the entry's present name.
+    pub rename_of: Option<Vec<u8>>,
+    /// Create or Rename (true) and Cancel (false), from the last draw.
+    hits: Vec<(Rect, bool)>,
+}
+
+/// The Delete pop-up: asks before the entry is deleted.
+pub struct DeletePopup {
+    /// The entry's name, in machine codes.
+    pub name: Vec<u8>,
+    is_dir: bool,
+    /// The document being edited came from this file.
+    in_document: bool,
+    /// The Delete button has the focus (Cancel does at first).
+    on_delete: bool,
+    pub error: Option<String>,
+    /// Delete (true) and Cancel (false), from the last draw.
     hits: Vec<(Rect, bool)>,
 }
 
@@ -109,8 +136,16 @@ pub struct ImagePage {
     has_directories: bool,
     /// The Create Directory pop-up, while it's open.
     pub new_dir: Option<NewDirPopup>,
+    /// The Delete pop-up, while it's open.
+    pub delete: Option<DeletePopup>,
     /// The New Image pop-up, while it's open.
     pub new_image: Option<NewImagePopup>,
+    /// Why the last Rename or Delete wasn't done, shown over the disk's
+    /// details until the next key or click.
+    notice: Option<String>,
+    /// The path of the file the document being edited came from, if it
+    /// came from this image.
+    pub document: Option<Vec<Vec<u8>>>,
     /// The machine can make new images (New Image isn't greyed out).
     pub can_new_image: bool,
     pub tree: Vec<TreeRow>,
@@ -153,6 +188,9 @@ impl ImagePage {
             write_protected: false,
             has_directories: false,
             new_dir: None,
+            delete: None,
+            notice: None,
+            document: None,
             new_image: None,
             can_new_image: false,
             tree: Vec::new(),
@@ -194,6 +232,9 @@ impl ImagePage {
         self.has_dates = vol.has_dates();
         self.has_directories = vol.has_directories();
         self.new_dir = None;
+        self.delete = None;
+        self.notice = None;
+        self.document = None;
         self.tree.clear();
         self.add_dir(vol.as_ref(), Vec::new(), top, 0);
         self.vol = Some(vol);
@@ -213,6 +254,7 @@ impl ImagePage {
         self.image = Some(image);
         self.vol = None;
         self.new_dir = None;
+        self.delete = None;
         self.error = Some(why);
         self.info.clear();
         self.tree.clear();
@@ -332,13 +374,19 @@ impl ImagePage {
     /// Text typed while the page is open, in machine codes: into the
     /// File name box if it has the focus.
     pub fn type_codes(&mut self, codes: &[u8]) {
+        if self.delete.is_some() {
+            return;
+        }
         if let Some(p) = &mut self.new_image {
             p.type_codes(codes);
             return;
         }
         let codes: Vec<u8> = codes.iter().filter_map(|&c| self.name_char(c)).collect();
         let (name, cursor) = match &mut self.new_dir {
-            Some(p) => (&mut p.name, &mut p.cursor),
+            Some(p) => {
+                p.error = None;
+                (&mut p.name, &mut p.cursor)
+            }
             None if self.focus == Field::Name => (&mut self.name, &mut self.cursor),
             None => return,
         };
@@ -398,14 +446,82 @@ impl ImagePage {
                 name: Vec::new(),
                 cursor: 0,
                 error: None,
+                rename_of: None,
                 hits: Vec::new(),
             });
         }
     }
 
+    /// Whether Rename and Delete can be pressed: an entry is selected and
+    /// the image can be written.
+    fn can_edit(&self) -> bool {
+        self.vol.is_some() && !self.write_protected && self.entries().get(self.selected).is_some()
+    }
+
+    /// The selected entry, if it can be changed; otherwise say why not.
+    fn editable_entry(&mut self) -> Option<DiskEntry> {
+        if !self.can_edit() {
+            return None;
+        }
+        let e = self.entries().get(self.selected)?.clone();
+        if e.locked {
+            self.notice = Some(format!(
+                "That {} is locked: it can't be renamed or deleted",
+                if e.is_dir { "directory" } else { "file" }
+            ));
+            return None;
+        }
+        Some(e)
+    }
+
+    /// Open the Rename pop-up for the selected entry.
+    fn open_rename(&mut self) {
+        if let Some(e) = self.editable_entry() {
+            self.new_dir = Some(NewDirPopup {
+                cursor: e.name.len(),
+                name: e.name.clone(),
+                error: None,
+                rename_of: Some(e.name),
+                hits: Vec::new(),
+            });
+        }
+    }
+
+    /// Open the Delete pop-up for the selected entry.
+    fn open_delete(&mut self) {
+        if let Some(e) = self.editable_entry() {
+            let in_document = self.document.as_ref() == Some(&self.path_of(&e.name));
+            self.delete = Some(DeletePopup {
+                name: e.name,
+                is_dir: e.is_dir,
+                in_document,
+                on_delete: false,
+                error: None,
+                hits: Vec::new(),
+            });
+        }
+    }
+
+    /// The path of the entry the Delete pop-up is about.
+    pub fn delete_path(&self) -> Option<Vec<Vec<u8>>> {
+        self.delete.as_ref().map(|d| self.path_of(&d.name))
+    }
+
+    /// Select entry number `i` of the directory shown (or the last).
+    pub fn select_index(&mut self, i: usize) {
+        self.selected = i.min(self.entries().len().saturating_sub(1));
+        self.follow = true;
+    }
+
     /// Why the pop-up's name can't be used, if it can't.
     fn new_dir_problem(&self) -> Option<String> {
         let p = self.new_dir.as_ref()?;
+        if let Some(old) = &p.rename_of {
+            // The same name: nothing to do, and nothing to say.
+            if p.name == *old {
+                return Some(String::new());
+            }
+        }
         self.problem_with(&p.name, true)
     }
 
@@ -427,13 +543,14 @@ impl ImagePage {
     /// The controls in Tab order, leaving out greyed-out ones.
     fn order(&self) -> Vec<Field> {
         match self.mode {
-            Mode::Open => vec![
-                Field::Tree,
-                Field::Files,
-                Field::Choose,
-                Field::Go,
-                Field::Cancel,
-            ],
+            Mode::Open => {
+                let mut v = vec![Field::Tree, Field::Files, Field::Choose];
+                if self.can_edit() {
+                    v.extend([Field::Rename, Field::Delete]);
+                }
+                v.extend([Field::Go, Field::Cancel]);
+                v
+            }
             Mode::Save => {
                 let mut v = vec![Field::Tree, Field::Files, Field::Name, Field::Choose];
                 if self.can_make_dir() {
@@ -441,6 +558,9 @@ impl ImagePage {
                 }
                 if self.can_new_image {
                     v.push(Field::NewImage);
+                }
+                if self.can_edit() {
+                    v.extend([Field::Rename, Field::Delete]);
                 }
                 if self.can_save() {
                     v.push(Field::Go);
@@ -527,6 +647,7 @@ impl ImagePage {
         if let Some(p) = &mut self.new_image {
             return match p.key(k, shift) {
                 new_image::Action::Create => Action::CreateImage,
+                new_image::Action::ChooseFolder => Action::ChooseImageFolder,
                 new_image::Action::Cancel => {
                     self.new_image = None;
                     Action::None
@@ -534,12 +655,29 @@ impl ImagePage {
                 new_image::Action::None => Action::None,
             };
         }
+        if let Some(p) = &mut self.delete {
+            match k {
+                K::ESCAPE => self.delete = None,
+                K::TAB | K::LEFT | K::RIGHT => p.on_delete = !p.on_delete,
+                K::RETURN | K::KP_ENTER if p.on_delete => return Action::Delete,
+                K::RETURN | K::KP_ENTER => self.delete = None,
+                _ => {}
+            }
+            return Action::None;
+        }
+        self.notice = None;
         if self.new_dir.is_some() {
             let ok = self.new_dir_problem().is_none();
             let p = self.new_dir.as_mut().unwrap();
+            let go = if p.rename_of.is_some() {
+                Action::Rename
+            } else {
+                Action::MakeDir
+            };
+            p.error = None;
             match k {
                 K::ESCAPE => self.new_dir = None,
-                K::RETURN | K::KP_ENTER if ok => return Action::MakeDir,
+                K::RETURN | K::KP_ENTER if ok => return go,
                 _ => edit_name(&mut p.name, &mut p.cursor, k),
             }
             return Action::None;
@@ -557,6 +695,8 @@ impl ImagePage {
         match self.focus {
             Field::Choose if press => return Action::Choose,
             Field::NewDir if press => self.open_new_dir(),
+            Field::Rename if press => self.open_rename(),
+            Field::Delete if press => self.open_delete(),
             Field::NewImage if press => return Action::OpenNewImage,
             Field::Go if press => return self.go(),
             Field::Cancel if press => return Action::Close,
@@ -591,6 +731,14 @@ impl ImagePage {
                     K::PAGEUP => Some(self.selected.saturating_sub(self.files_rows)),
                     K::PAGEDOWN => Some(self.selected + self.files_rows),
                     _ if enter => return self.activate(),
+                    K::F2 => {
+                        self.open_rename();
+                        None
+                    }
+                    K::DELETE => {
+                        self.open_delete();
+                        None
+                    }
                     K::BACKSPACE | K::LEFT => {
                         self.parent();
                         None
@@ -624,6 +772,7 @@ impl ImagePage {
         if let Some(p) = &mut self.new_image {
             return match p.click(x, y) {
                 new_image::Action::Create => Action::CreateImage,
+                new_image::Action::ChooseFolder => Action::ChooseImageFolder,
                 new_image::Action::Cancel => {
                     self.new_image = None;
                     Action::None
@@ -631,8 +780,18 @@ impl ImagePage {
                 new_image::Action::None => Action::None,
             };
         }
+        if let Some(p) = &self.delete {
+            match p.hits.iter().find(|(r, _)| r.contains_point((x, y))) {
+                Some(&(_, true)) => return Action::Delete,
+                Some(&(_, false)) => self.delete = None,
+                None => {}
+            }
+            return Action::None;
+        }
+        self.notice = None;
         if let Some(p) = &self.new_dir {
             match p.hits.iter().find(|(r, _)| r.contains_point((x, y))) {
+                Some(&(_, true)) if p.rename_of.is_some() => return Action::Rename,
                 Some(&(_, true)) => return Action::MakeDir,
                 Some(&(_, false)) => self.new_dir = None,
                 None => {}
@@ -666,6 +825,14 @@ impl ImagePage {
                     self.open_new_dir();
                     Action::None
                 }
+                Field::Rename => {
+                    self.open_rename();
+                    Action::None
+                }
+                Field::Delete => {
+                    self.open_delete();
+                    Action::None
+                }
                 Field::NewImage => Action::OpenNewImage,
                 Field::Go => self.go(),
                 Field::Cancel => Action::Close,
@@ -678,7 +845,7 @@ impl ImagePage {
     /// The mouse wheel: scroll the list under the pointer (`dy` notches,
     /// up positive).
     pub fn wheel(&mut self, x: i32, y: i32, dy: i32) {
-        if self.new_dir.is_some() || self.new_image.is_some() {
+        if self.new_dir.is_some() || self.new_image.is_some() || self.delete.is_some() {
             return;
         }
         // Over the directories: those. Anywhere else: the files.
@@ -814,6 +981,13 @@ impl ImagePage {
             ui.font.draw(ui.canvas, px, y, &path, color);
             y += lh + pad * 2;
             match &self.error {
+                None if self.notice.is_some() => ui.font.draw(
+                    ui.canvas,
+                    lx,
+                    y,
+                    self.notice.as_deref().unwrap_or_default(),
+                    warning,
+                ),
                 Some(e) => ui
                     .font
                     .draw(ui.canvas, lx, y, &format!("Can't read it: {e}"), warning),
@@ -1001,19 +1175,32 @@ impl ImagePage {
             // Buttons along the bottom: New Directory and New Image at the
             // left (saving), Open or Save and Cancel at the right.
             let by = y0 + h - pad * 3 - button_h;
+            let mut left = lx;
             if saving {
                 let bw = button(ui.font, NEW_DIR);
                 if self.can_make_dir() {
-                    ui.button_w(Field::NewDir, lx, by, bw, NEW_DIR);
+                    ui.button_w(Field::NewDir, left, by, bw, NEW_DIR);
                 } else {
-                    ui.button_off(lx, by, bw, NEW_DIR);
+                    ui.button_off(left, by, bw, NEW_DIR);
                 }
+                left += bw + pad * 2;
                 let iw = button(ui.font, NEW_IMAGE);
                 if self.can_new_image {
-                    ui.button_w(Field::NewImage, lx + bw + pad * 2, by, iw, NEW_IMAGE);
+                    ui.button_w(Field::NewImage, left, by, iw, NEW_IMAGE);
                 } else {
-                    ui.button_off(lx + bw + pad * 2, by, iw, NEW_IMAGE);
+                    ui.button_off(left, by, iw, NEW_IMAGE);
                 }
+                left += iw + pad * 2;
+            }
+            let can_edit = self.can_edit();
+            for (f, label) in [(Field::Rename, RENAME), (Field::Delete, DELETE)] {
+                let bw = button(ui.font, label);
+                if can_edit {
+                    ui.button_w(f, left, by, bw, label);
+                } else {
+                    ui.button_off(left, by, bw, label);
+                }
+                left += bw + pad * 2;
             }
             let mut bx = rx;
             for (f, label) in [(Field::Cancel, CANCEL), (Field::Go, go_label)] {
@@ -1048,6 +1235,9 @@ impl ImagePage {
         if self.new_dir.is_some() {
             self.draw_new_dir(canvas, font, atlas, (width, height), pad, cell, warning);
         }
+        if self.delete.is_some() {
+            self.draw_delete(canvas, font, atlas, (width, height), pad, cell, warning);
+        }
         if let Some(p) = &mut self.new_image {
             p.draw(canvas, font, atlas, (width, height), pad, cell, warning);
         }
@@ -1079,7 +1269,13 @@ impl ImagePage {
 
         let lh = font.line_height();
         let row_h = lh.max(cell) + pad;
-        let label_w = font.measure("Inside:").max(font.measure("Name:"));
+        let renaming = p.rename_of.is_some();
+        let (title, first, second, go) = if renaming {
+            ("Rename", "Old name:", "New name:", "Rename")
+        } else {
+            ("Create Directory", "Inside:", "Name:", "Create")
+        };
+        let label_w = font.measure(first).max(font.measure(second));
         let field_w = cell * NAME_MAX as i32 + cell + pad * 2;
         let w = (pad * 8 + label_w + pad * 3 + field_w).max(font.measure("M") * 26);
         let title_h = lh + pad * 2;
@@ -1095,18 +1291,19 @@ impl ImagePage {
         canvas.set_draw_color(t.border);
         let _ = canvas.draw_line((x0, y0 + title_h), (x0 + w - 1, y0 + title_h));
         let _ = canvas.draw_rect(frame);
-        font.draw(canvas, x0 + pad * 4, y0 + pad, "Create Directory", t.text);
+        font.draw(canvas, x0 + pad * 4, y0 + pad, title, t.text);
 
         let lx = x0 + pad * 4;
         let fx = lx + label_w + pad * 3;
         let mut y = y0 + title_h + pad * 3;
         let mut glyphs = Vec::new();
         // Inside: GAMES
-        font.draw(canvas, lx, y + (row_h - lh) / 2, "Inside:", t.text);
-        glyphs.push((fx + pad, y + (row_h - cell) / 2, inside, t.text));
+        font.draw(canvas, lx, y + (row_h - lh) / 2, first, t.text);
+        let shown = p.rename_of.clone().unwrap_or(inside);
+        glyphs.push((fx + pad, y + (row_h - cell) / 2, shown, t.text));
         y += row_h + pad;
         // Name: [        ]
-        font.draw(canvas, lx, y + (row_h - lh) / 2, "Name:", t.text);
+        font.draw(canvas, lx, y + (row_h - lh) / 2, second, t.text);
         let r = Rect::new(fx, y, field_w as u32, row_h as u32);
         canvas.set_draw_color(t.highlight);
         let _ = canvas.draw_rect(r);
@@ -1138,10 +1335,10 @@ impl ImagePage {
         // [Create] [Cancel]
         p.hits.clear();
         let by = y0 + h - pad * 3 - button_h;
-        let bw = font.measure("Create").max(font.measure("Cancel")) + pad * 6;
+        let bw = font.measure(go).max(font.measure("Cancel")) + pad * 6;
         let ok = problem.is_none();
         let mut bx = x0 + w - pad * 4;
-        for (label, create) in [("Cancel", false), ("Create", true)] {
+        for (label, create) in [("Cancel", false), (go, true)] {
             bx -= bw;
             let r = Rect::new(bx, by, bw as u32, button_h as u32);
             let (fill, text) = match (create, ok) {
@@ -1177,6 +1374,117 @@ impl ImagePage {
             };
             grid.codes(0, 0, &codes, fg);
         }
+    }
+}
+
+impl ImagePage {
+    /// The Delete pop-up, in the middle of the window: what will go, a
+    /// warning if the document being edited came from it, and
+    /// [Delete] [Cancel] (Cancel is where the focus starts).
+    #[allow(clippy::too_many_arguments)]
+    fn draw_delete(
+        &mut self,
+        canvas: &mut Canvas<Window>,
+        font: &mut UiFont,
+        atlas: &mut Texture,
+        (width, height): (u32, u32),
+        pad: i32,
+        cell: i32,
+        warning: Color,
+    ) {
+        let t = &THEME;
+        let Some(p) = &mut self.delete else { return };
+        canvas.set_blend_mode(BlendMode::BLEND);
+        canvas.set_draw_color(Color::RGBA(0, 0, 0, 60));
+        let _ = canvas.fill_rect(None);
+        canvas.set_blend_mode(BlendMode::NONE);
+
+        let lh = font.line_height();
+        let row_h = lh.max(cell) + pad;
+        let ask = if p.is_dir {
+            "Delete this directory from the image?"
+        } else {
+            "Delete this file from the image?"
+        };
+        let undo = "This can't be undone.";
+        let doc = "The document you are editing was opened from it.";
+        let mut lines = vec![ask, undo];
+        if p.in_document {
+            lines.push(doc);
+        }
+        let widest = lines.iter().map(|l| font.measure(l)).max().unwrap_or(0);
+        let name_w = cell * p.name.len() as i32;
+        let w = (pad * 8 + widest.max(name_w)).max(font.measure("M") * 26);
+        let title_h = lh + pad * 2;
+        let button_h = lh + pad * 2;
+        let note = p.error.clone();
+        let text_rows = 1 + lines.len() as i32 + i32::from(note.is_some());
+        let h = title_h + pad * 3 + row_h * text_rows + pad * 3 + button_h + pad * 3;
+        let x0 = (width as i32 - w) / 2;
+        let y0 = (height as i32 - h) / 2;
+        let frame = Rect::new(x0, y0, w as u32, h as u32);
+        canvas.set_draw_color(Color::RGB(0xFF, 0xFF, 0xFF));
+        let _ = canvas.fill_rect(frame);
+        canvas.set_draw_color(t.bar);
+        let _ = canvas.fill_rect(Rect::new(x0, y0, w as u32, title_h as u32));
+        canvas.set_draw_color(t.border);
+        let _ = canvas.draw_line((x0, y0 + title_h), (x0 + w - 1, y0 + title_h));
+        let _ = canvas.draw_rect(frame);
+        font.draw(canvas, x0 + pad * 4, y0 + pad, "Delete", t.text);
+
+        let lx = x0 + pad * 4;
+        let mut y = y0 + title_h + pad * 3;
+        font.draw(canvas, lx, y + (row_h - lh) / 2, ask, t.text);
+        y += row_h;
+        let glyph = (lx, y + (row_h - cell) / 2, p.name.clone());
+        y += row_h;
+        font.draw(canvas, lx, y + (row_h - lh) / 2, undo, t.dim);
+        y += row_h;
+        if p.in_document {
+            font.draw(canvas, lx, y + (row_h - lh) / 2, doc, warning);
+            y += row_h;
+        }
+        if let Some(note) = note {
+            font.draw(canvas, lx, y + (row_h - lh) / 2, &note, warning);
+        }
+
+        // [Delete] [Cancel]: the focused one filled in.
+        p.hits.clear();
+        let by = y0 + h - pad * 3 - button_h;
+        let bw = font.measure("Delete").max(font.measure("Cancel")) + pad * 6;
+        let mut bx = x0 + w - pad * 4;
+        for (label, delete) in [("Cancel", false), ("Delete", true)] {
+            bx -= bw;
+            let r = Rect::new(bx, by, bw as u32, button_h as u32);
+            let (fill, text) = if delete == p.on_delete {
+                (t.highlight, t.highlight_text)
+            } else {
+                (t.bar, t.text)
+            };
+            canvas.set_draw_color(fill);
+            let _ = canvas.fill_rect(r);
+            canvas.set_draw_color(if fill == t.highlight { fill } else { t.border });
+            let _ = canvas.draw_rect(r);
+            let lw = font.measure(label);
+            font.draw(
+                canvas,
+                bx + (bw - lw) / 2,
+                by + (button_h - lh) / 2,
+                label,
+                text,
+            );
+            p.hits.push((r, delete));
+            bx -= pad * 2;
+        }
+
+        let mut grid = Grid {
+            canvas: &mut *canvas,
+            atlas: &mut *atlas,
+            cell: cell as u32,
+            origin_x: glyph.0,
+            origin_y: glyph.1,
+        };
+        grid.codes(0, 0, &glyph.2, t.text);
     }
 }
 

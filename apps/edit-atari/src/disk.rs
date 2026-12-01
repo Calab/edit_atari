@@ -295,6 +295,18 @@ impl DiskVolume for AtariVolume {
         self.0.make_dir(path, timestamp(when)).map_err(error)
     }
 
+    fn rename(&mut self, path: &[Vec<u8>], new_name: &[u8]) -> DiskResult<()> {
+        self.writable()?;
+        let path = join(path)?;
+        self.0.rename(path, new_name).map_err(error)
+    }
+
+    fn delete(&mut self, path: &[Vec<u8>]) -> DiskResult<()> {
+        self.writable()?;
+        let path = join(path)?;
+        self.0.delete(path).map_err(error)
+    }
+
     fn check_name(&self, name: &[u8]) -> DiskResult<()> {
         self.0.check_name(name).map_err(error)
     }
@@ -496,6 +508,37 @@ mod tests {
         let mut dos = open(&image(Layout::Dos2Single, Container::Atr));
         assert!(!dos.has_directories());
         assert!(dos.make_dir(&p(&["GAMES"]), None).is_err());
+    }
+
+    #[test]
+    fn rename_and_delete() {
+        for layout in [Layout::Dos2Single, Layout::SpartaDouble] {
+            let mut vol = open(&image(layout, Container::Atr));
+            vol.write(&p(&["OLD.BAS"]), &[1; 300], false, None).unwrap();
+            vol.write(&p(&["OTHER"]), b"C", false, None).unwrap();
+            let before = vol.info();
+            vol.rename(&p(&["OLD.BAS"]), b"NEW.BAS").unwrap();
+            assert_eq!(vol.read(&p(&["NEW.BAS"])).unwrap().len(), 300);
+            let e = vol.read(&p(&["OLD.BAS"])).unwrap_err();
+            assert_eq!(e.kind, DiskErrorKind::NotFound);
+            let e = vol.rename(&p(&["NEW.BAS"]), b"OTHER").unwrap_err();
+            assert_eq!(e.kind, DiskErrorKind::AlreadyExists);
+            vol.delete(&p(&["NEW.BAS"])).unwrap();
+            vol.delete(&p(&["OTHER"])).unwrap();
+            assert!(vol.list(&[]).unwrap().is_empty());
+            assert_ne!(before, vol.info());
+            let e = vol.delete(&p(&["NEW.BAS"])).unwrap_err();
+            assert_eq!(e.kind, DiskErrorKind::NotFound);
+        }
+        // SpartaDOS directories: rename; delete only when empty.
+        let mut vol = open(&image(Layout::SpartaDouble, Container::Atr));
+        vol.make_dir(&p(&["GAMES"]), None).unwrap();
+        vol.write(&p(&["GAMES", "A"]), b"x", false, None).unwrap();
+        vol.rename(&p(&["GAMES"]), b"OLD").unwrap();
+        assert!(vol.delete(&p(&["OLD"])).is_err());
+        vol.delete(&p(&["OLD", "A"])).unwrap();
+        vol.delete(&p(&["OLD"])).unwrap();
+        assert!(vol.list(&[]).unwrap().is_empty());
     }
 
     #[test]
