@@ -3855,7 +3855,7 @@ impl App {
                 option: alt,
             };
             let mut clip = Clip::default();
-            if editor_ctrl && k == Keycode::V {
+            if line_edit::is_paste(k, keys) {
                 clip.paste = ctx.clipboard.clipboard_text().ok().and_then(|t| {
                     clipboard::from_text(&t, self.spec.machine.as_ref())
                         .0
@@ -4345,7 +4345,7 @@ fn edit_string(
 ) -> bool {
     let mut chars: Vec<char> = text.chars().collect();
     let mut clip = Clip::<char>::default();
-    if keys.ctrl && k == Keycode::V {
+    if line_edit::is_paste(k, keys) {
         clip.paste = clipboard
             .clipboard_text()
             .ok()

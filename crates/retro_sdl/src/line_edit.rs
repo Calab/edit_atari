@@ -197,6 +197,12 @@ pub fn insert<T: Unit>(text: &mut Vec<T>, sel: &mut Sel, codes: &[T], rules: &Ru
     }
 }
 
+/// Whether the key is a paste (Ctrl+V or Shift+Insert): the caller then
+/// fills in `Clip::paste` before calling [`key`].
+pub fn is_paste(k: K, keys: Keys) -> bool {
+    (keys.ctrl && k == K::V) || (keys.shift && !keys.ctrl && k == K::INSERT)
+}
+
 /// An editing key. Whether the box used it.
 pub fn key<T: Unit>(
     text: &mut Vec<T>,
@@ -208,32 +214,32 @@ pub fn key<T: Unit>(
 ) -> bool {
     let mac = cfg!(target_os = "macos");
     sel.cursor = sel.cursor.min(text.len());
-    if keys.ctrl {
-        match k {
-            K::A => {
-                *sel = Sel {
-                    cursor: text.len(),
-                    anchor: Some(0),
-                };
-                return true;
+    if keys.ctrl && k == K::A {
+        *sel = Sel {
+            cursor: text.len(),
+            anchor: Some(0),
+        };
+        return true;
+    }
+    // Copy, cut and paste: Ctrl+C / X / V, and the older Ctrl+Insert,
+    // Shift+Delete and Shift+Insert.
+    let plain_shift = keys.shift && !keys.ctrl;
+    let copy = (keys.ctrl && k == K::C) || (keys.ctrl && !keys.shift && k == K::INSERT);
+    let cut = (keys.ctrl && k == K::X) || (plain_shift && k == K::DELETE);
+    if copy || cut {
+        if let Some((lo, hi)) = sel.range() {
+            clip.copied = Some(text[lo..hi].to_vec());
+            if cut {
+                delete_selection(text, sel);
             }
-            K::C | K::X => {
-                if let Some((lo, hi)) = sel.range() {
-                    clip.copied = Some(text[lo..hi].to_vec());
-                    if k == K::X {
-                        delete_selection(text, sel);
-                    }
-                }
-                return true;
-            }
-            K::V => {
-                if let Some(codes) = clip.paste.take() {
-                    insert(text, sel, &codes, rules);
-                }
-                return true;
-            }
-            _ => {}
         }
+        return true;
+    }
+    if is_paste(k, keys) {
+        if let Some(codes) = clip.paste.take() {
+            insert(text, sel, &codes, rules);
+        }
+        return true;
     }
     // By words: Ctrl on Windows and Linux, Option on a Mac (where Cmd
     // goes to the ends of the line).
@@ -440,6 +446,24 @@ mod tests {
         clip.paste = Some(b"XYZ".to_vec());
         key(&mut t, &mut sel, K::V, CTRL, &mut clip, &ANY);
         assert_eq!(t, b"XYZ");
+        // The older keys: Ctrl+Insert copies, Shift+Delete cuts and
+        // Shift+Insert pastes.
+        key(&mut t, &mut sel, K::HOME, PLAIN, &mut clip, &ANY);
+        key(&mut t, &mut sel, K::RIGHT, SHIFT, &mut clip, &ANY);
+        key(&mut t, &mut sel, K::INSERT, CTRL, &mut clip, &ANY);
+        assert_eq!(clip.copied.take(), Some(b"X".to_vec()));
+        key(&mut t, &mut sel, K::DELETE, SHIFT, &mut clip, &ANY);
+        assert_eq!(t, b"YZ");
+        assert_eq!(clip.copied.take(), Some(b"X".to_vec()));
+        clip.paste = Some(b"Q".to_vec());
+        key(&mut t, &mut sel, K::INSERT, SHIFT, &mut clip, &ANY);
+        assert_eq!(t, b"QYZ");
+        key(&mut t, &mut sel, K::HOME, PLAIN, &mut clip, &ANY);
+        key(&mut t, &mut sel, K::DELETE, PLAIN, &mut clip, &ANY);
+        assert_eq!(t, b"YZ");
+        key(&mut t, &mut sel, K::A, CTRL, &mut clip, &ANY);
+        key(&mut t, &mut sel, K::DELETE, PLAIN, &mut clip, &ANY);
+        assert!(t.is_empty());
         // Pasting over a selection, cut to fit.
         key(&mut t, &mut sel, K::A, CTRL, &mut clip, &ANY);
         clip.paste = Some(b"0123456789ABCDEF".to_vec());
