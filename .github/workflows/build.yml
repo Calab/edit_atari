@@ -98,8 +98,10 @@ jobs:
               7z a -tzip "$dir.zip" "$dir" > /dev/null
               echo "PACKAGE=$dir.zip" >> "$GITHUB_ENV"
               # Inno Setup is already on the runner.
-              iscc "//DAppVersion=$version" "//DStageDir=$(cygpath -w "$PWD/$dir")" \
-                "//DAppURL=${{ github.server_url }}/${{ github.repository }}" \
+              # Git Bash would rewrite /D... as a path: switch that off.
+              MSYS_NO_PATHCONV=1 iscc "/DAppVersion=$version" \
+                "/DStageDir=$(cygpath -w "$PWD/$dir")" \
+                "/DAppURL=${{ github.server_url }}/${{ github.repository }}" \
                 packaging/windows/atari_editor.iss
               mv "packaging/windows/atari_editor-$version-windows-x86_64-setup.exe" \
                 "$dir-setup.exe"
