@@ -56,6 +56,8 @@ pub enum Command {
     KeyHelp,
     FileTypes,
     Licensing,
+    /// Open the program's releases page on GitHub in the browser.
+    GitHubRelease,
     About,
 }
 
@@ -168,6 +170,7 @@ pub fn menus(alt_charset: Option<&'static str>, recent: &[String], images: bool)
                 item("&File Types", "", FileTypes),
                 SEP,
                 item("&Licensing", "", Licensing),
+                item("&GitHub Releases", "", GitHubRelease),
                 item("&About", "", About),
             ],
         },

@@ -3044,6 +3044,7 @@ impl App {
                     | KeyHelp
                     | FileTypes
                     | Licensing
+                    | GitHubRelease
                     | About
                     | Preferences
                     | Fonts
@@ -3184,6 +3185,13 @@ impl App {
             Licensing => {
                 self.overlay = Overlay::Licensing;
                 self.overlay_top = 0;
+            }
+            GitHubRelease => {
+                let url = format!("{}/releases", self.spec.repository.trim_end_matches('/'));
+                self.message = Some(match open_in_viewer(Path::new(&url)) {
+                    Ok(()) => format!("Opening {url}"),
+                    Err(e) => format!("Can't open {url}: {e}"),
+                });
             }
             About => self.show_about(),
         }
@@ -3992,7 +4000,8 @@ fn word_key(k: Keycode, editor_ctrl: bool, m: Mod) -> Option<EditAction> {
 /// The folder of Atari fonts that comes with the program, if there is
 /// one: `fonts/FNT` beside the program (the Windows and Linux packages),
 /// inside the Mac app (`Contents/Resources/FNT`), where the Linux
-/// installer puts them (`~/.local/share/<app>/fonts`), or, for a build
+/// installer puts them (`~/.local/share/<app>/fonts`), where the .deb puts
+/// them (`/usr/share/<app>/fonts`), or, for a build
 /// run from the source (`target/debug` or `target/release`), the
 /// source's `assets/fonts/FNT`.
 fn bundled_fonts(app_id: &str) -> Option<PathBuf> {
@@ -4006,6 +4015,8 @@ fn bundled_fonts(app_id: &str) -> Option<PathBuf> {
         Some(dir.join("fonts/FNT")),
         Some(dir.join("../Resources/FNT")),
         data.map(|d| d.join(app_id).join("fonts")),
+        // Where the Linux .deb package puts them.
+        Some(PathBuf::from("/usr/share").join(app_id).join("fonts")),
         Some(dir.join("../../assets/fonts/FNT")),
     ]
     .into_iter()

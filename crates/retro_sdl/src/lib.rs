@@ -89,6 +89,9 @@ pub struct AppSpec {
     /// Laid out like `help`: two or more spaces separate the extension
     /// from its description.
     pub file_types_help: &'static [&'static str],
+    /// The repository's web address (no trailing slash); Help > GitHub
+    /// Release opens its releases page.
+    pub repository: &'static str,
     /// Program name, version, author and copyright, for Help > About.
     pub about: String,
     /// Every licence that applies, for Help > Licensing (including the

@@ -290,6 +290,7 @@ fn main() -> ExitCode {
         }),
         help: HELP,
         file_types_help: FILE_TYPES,
+        repository: env!("CARGO_PKG_REPOSITORY"),
         about: about(),
         licensing: licensing(),
     };
