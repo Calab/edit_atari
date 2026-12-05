@@ -256,6 +256,10 @@ pub struct App {
     swallow_text: bool,
     /// Selecting text by dragging with the mouse.
     dragging: bool,
+    /// The screen cell the mouse went down in, until it moves to another
+    /// one: a click that wobbles within its cell is still a click (it
+    /// matters for the free cursor, which a drag would clamp).
+    press_cell: Option<(usize, usize)>,
     /// The character set changed, so the glyph texture must be rebuilt.
     pub charset_changed: bool,
     /// When the user last pressed a key or used the mouse.
@@ -345,6 +349,7 @@ impl App {
             file_job: None,
             swallow_text: false,
             dragging: false,
+            press_cell: None,
             charset_changed: false,
             last_activity: Instant::now(),
             flash_start: Instant::now(),
@@ -3002,6 +3007,7 @@ impl App {
             native: self.config.wrap == WrapMode::Native,
             native_label: format!("{} columns", self.spec.machine.screen_columns()),
             line_numbers: self.config.line_numbers,
+            free_cursor: self.config.free_cursor,
             scale: self.config.scale,
             charsets: self.spec.machine.charsets(),
             charset: self.spec.machine.charset(),
@@ -3067,6 +3073,10 @@ impl App {
             (Field::ControlSide, Op::Choose(i)) => self.config.control_key.right = i == 1,
             (Field::CursorFlash, Op::Toggle) => {
                 self.config.cursor_flash = !self.config.cursor_flash
+            }
+            (Field::FreeCursor, Op::Toggle) => {
+                self.config.free_cursor = !self.config.free_cursor;
+                self.sync_free_cursor();
             }
             (Field::LineNumbers, Op::Toggle) => {
                 self.config.line_numbers = !self.config.line_numbers
@@ -3300,6 +3310,7 @@ impl App {
         let checked = match c {
             ToggleWrap => Some(self.config.wrap == WrapMode::Native),
             ToggleLineNumbers => Some(self.config.line_numbers),
+            ToggleFreeCursor => Some(self.config.free_cursor),
             ToggleHex => Some(self.hex.is_some()),
             ToggleClick => Some(self.config.key_click),
             ToggleCursorFlash => Some(self.config.cursor_flash),
@@ -3413,6 +3424,8 @@ impl App {
             Paste => match ctx.clipboard.clipboard_text() {
                 Ok(s) => {
                     let (lines, skipped) = clipboard::from_text(&s, self.spec.machine.as_ref());
+                    self.sync_free_cursor();
+                    self.editor.space = self.spec.machine.space();
                     self.editor.paste(&lines, layout);
                     self.message = (skipped > 0).then(|| {
                         format!("{skipped} character(s) have no Atari equivalent and were left out")
@@ -3422,6 +3435,18 @@ impl App {
             },
             SelectAll => self.editor.select_all(),
             ToggleWrap => self.set_wrap(self.config.wrap != WrapMode::Native),
+            ToggleFreeCursor => {
+                self.config.free_cursor = !self.config.free_cursor;
+                self.sync_free_cursor();
+                self.message = Some(
+                    if self.config.free_cursor {
+                        "Free cursor on"
+                    } else {
+                        "Free cursor off"
+                    }
+                    .into(),
+                );
+            }
             ToggleLineNumbers => {
                 self.config.line_numbers = !self.config.line_numbers;
                 self.message = Some(
@@ -3669,6 +3694,7 @@ impl App {
     /// Typed text (from the OS keyboard layout). Returns true if it
     /// typed anything (and so should click).
     pub fn text_input(&mut self, text: &str, held: Mod, layout: &Layout) -> bool {
+        self.sync_free_cursor();
         if std::mem::take(&mut self.swallow_text)
             || self.menu.is_open()
             || self.dialog.is_some()
@@ -3717,6 +3743,7 @@ impl App {
     /// Send a key to the machine's keyboard rules and apply the result.
     /// Returns false if the key means nothing to the machine.
     fn machine_key(&mut self, input: KeyInput, layout: &Layout) -> bool {
+        self.sync_free_cursor();
         let action = self.spec.keyboard.handle(input);
         // Typing in a Find panel field: the one-line editing keys only.
         let field_layout = self.field_layout();
@@ -3767,6 +3794,7 @@ impl App {
     /// Handle a key press. `inverse_key` is set for the key left of 1.
     /// Returns true if it should click.
     pub fn key_down(&mut self, k: Keycode, m: Mod, inverse_key: bool, ctx: &Ctx) -> bool {
+        self.sync_free_cursor();
         self.swallow_text = inverse_key;
         // The number pad is a second set of cursor keys when NumLock is off,
         // or when Shift is held with NumLock on (the standard PC rule). In
@@ -4104,6 +4132,21 @@ impl App {
 
     // ----- mouse -------------------------------------------------------------
 
+    /// The free cursor applies to the document, not hex view or text boxes.
+    fn sync_free_cursor(&mut self) {
+        self.editor.free_cursor = self.config.free_cursor && self.hex.is_none();
+    }
+
+    /// Screen row (from the top of the document) and column under pixel
+    /// (x, y).
+    fn screen_at(&self, x: i32, y: i32, f: &Frame) -> (usize, usize) {
+        let cell = f.cell as i32;
+        let col = (x - f.origin_x).div_euclid(cell) - f.layout.left_margin as i32;
+        let row = (y - f.text_top).div_euclid(cell);
+        let abs = (self.editor.top as i32 + row).max(0) as usize;
+        (abs, col.max(0) as usize)
+    }
+
     /// Document position under pixel (x, y), clamped into the text area.
     fn pos_at(&self, x: i32, y: i32, f: &Frame) -> Pos {
         let cell = f.cell as i32;
@@ -4185,12 +4228,14 @@ impl App {
             return;
         }
         if y >= f.text_top && y < f.status_top {
-            let pos = self.pos_at(x, y, f);
-            self.editor.click(pos, shift);
+            self.sync_free_cursor();
+            let (row, col) = self.screen_at(x, y, f);
+            self.editor.click_screen(&f.layout, row, col, shift);
             if !shift {
                 self.editor.begin_drag();
             }
             self.dragging = true;
+            self.press_cell = Some((row, col));
         }
     }
 
@@ -4211,13 +4256,15 @@ impl App {
         {
             return;
         }
+        self.sync_free_cursor();
         let pos = self.pos_at(x, y, f);
         let in_selection = self
             .editor
             .selection()
             .is_some_and(|(a, b)| pos >= a && pos <= b);
         if !in_selection {
-            self.editor.click(pos, false);
+            let (row, col) = self.screen_at(x, y, f);
+            self.editor.click_screen(&f.layout, row, col, false);
         }
         self.menu.context = Some((x, y));
     }
@@ -4248,6 +4295,12 @@ impl App {
             return;
         }
         if self.dragging && left_held {
+            if let Some(cell) = self.press_cell {
+                if self.screen_at(x, y, f) == cell {
+                    return;
+                }
+                self.press_cell = None;
+            }
             let pos = self.pos_at(x, y, f);
             self.editor.click(pos, true);
             self.editor.scroll_to_cursor(&f.layout);

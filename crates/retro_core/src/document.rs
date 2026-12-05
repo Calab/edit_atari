@@ -359,6 +359,26 @@ impl Document {
         self.cursor.col = col;
     }
 
+    /// Make real the empty space the free cursor sits in: add `lines`
+    /// empty lines at the end of the document and put the cursor on the
+    /// last one (if any), then pad that line with `space` out to `pad`
+    /// columns past its end. The cursor ends at the end of the padding.
+    pub fn pad_virtual(&mut self, lines: usize, pad: usize, space: u8) {
+        self.touch();
+        if lines > 0 {
+            let last = self.lines.len() - 1;
+            self.lines.extend((0..lines).map(|_| Vec::new()));
+            self.cursor = Pos {
+                line: last + lines,
+                col: 0,
+            };
+        }
+        let row = self.cursor.line;
+        let col = self.lines[row].len() + pad;
+        self.lines[row].resize(col, space);
+        self.cursor.col = col;
+    }
+
     /// Move to the start of the next line, if there is one.
     pub fn next_line_start(&mut self) {
         if self.cursor.line + 1 < self.lines.len() {

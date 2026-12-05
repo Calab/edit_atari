@@ -17,6 +17,7 @@ use crate::ui_font::UiFont;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
     Wrap,
+    FreeCursor,
     LineNumbers,
     Zoom,
     FgHue,
@@ -48,7 +49,7 @@ pub enum Field {
 /// machine has a colour model.
 fn order(colors: bool) -> Vec<Field> {
     use Field::*;
-    let mut v = vec![Wrap, LineNumbers, Zoom];
+    let mut v = vec![Wrap, FreeCursor, LineNumbers, Zoom];
     if colors {
         v.extend([FgHue, FgLum, BgHue, BgLum, BrdHue, BrdLum, ResetColors]);
     }
@@ -78,6 +79,7 @@ pub struct View<'a> {
     pub native: bool,
     pub native_label: String,
     pub line_numbers: bool,
+    pub free_cursor: bool,
     pub scale: u32,
     pub charsets: &'a [&'a str],
     pub charset: usize,
@@ -213,6 +215,13 @@ impl Prefs {
                         y,
                         &[&v.native_label, "Window width"],
                         usize::from(!v.native),
+                    );
+                    let end = ui.checkbox(
+                        Field::FreeCursor,
+                        end + pad * 8,
+                        y,
+                        FREE_CURSOR,
+                        v.free_cursor,
                     );
                     ui.checkbox(
                         Field::LineNumbers,
@@ -410,6 +419,7 @@ fn label_width(font: &mut UiFont, rows: &[(&str, Row)]) -> i32 {
 
 const RESET_COLORS: &str = "Default";
 const LINE_NUMBERS: &str = "Line numbers";
+const FREE_CURSOR: &str = "Free cursor";
 
 /// The CONTROL key choices: which modifier, and which side.
 fn control_modifiers() -> [&'static str; 2] {
@@ -469,7 +479,11 @@ fn row_width(font: &mut UiFont, p: i32, v: &View, row: &Row) -> i32 {
     };
     match row {
         Row::Wrap => {
-            choice(font, &[&v.native_label, "Window width"]) + p * 8 + checkbox(font, LINE_NUMBERS)
+            choice(font, &[&v.native_label, "Window width"])
+                + p * 8
+                + checkbox(font, FREE_CURSOR)
+                + p * 8
+                + checkbox(font, LINE_NUMBERS)
         }
         Row::Zoom => spinner(font, 3),
         Row::Text | Row::Background | Row::Border => {

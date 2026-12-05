@@ -372,12 +372,20 @@ impl App {
             (fg, bg)
         };
         let (crow, cx) = layout.locate(doc, cur);
+        // The free cursor in empty space: below the text, past a line's end.
+        let (below, pad) = self.editor.free_offset();
+        let (crow, cx) = if below > 0 {
+            (crow + below, pad)
+        } else {
+            (crow, cx + pad)
+        };
         if self.cursor_visible() && crow >= self.editor.top && crow < self.editor.top + layout.rows
         {
             let screen = crow - self.editor.top;
             let code = doc
                 .line(cur.line)
                 .get(cur.col)
+                .filter(|_| pad == 0 && below == 0)
                 .copied()
                 .unwrap_or(self.spec.machine.space());
             grid.fill(layout.left_margin + cx, screen, 1, fg);
@@ -420,7 +428,15 @@ impl App {
             let bytes = if n == 1 { "byte" } else { "bytes" };
             parts.push((format!("Hex view: {n} {bytes}"), t.highlight));
         } else {
-            parts.push((format!("Ln {}, Col {}", cur.line + 1, cur.col + 1), t.text));
+            let (below, pad) = self.editor.free_offset();
+            parts.push((
+                format!(
+                    "Ln {}, Col {}",
+                    cur.line + 1 + below,
+                    (if below > 0 { 0 } else { cur.col }) + 1 + pad
+                ),
+                t.text,
+            ));
         }
         for ind in self.spec.keyboard.indicators() {
             let label = match ind {

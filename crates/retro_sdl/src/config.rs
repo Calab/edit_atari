@@ -88,6 +88,9 @@ pub struct Config {
     pub cursor_flash: bool,
     /// Show editor line numbers in a column left of the text.
     pub line_numbers: bool,
+    /// The cursor can go into empty space past a line's end or below the
+    /// last line; text is only added when something is typed.
+    pub free_cursor: bool,
     /// The font file last loaded for each character set (empty: none
     /// yet), kept while the built-in set is in use.
     pub fonts: [String; 2],
@@ -157,6 +160,7 @@ impl Default for Config {
             border_color: None,
             cursor_flash: false,
             line_numbers: false,
+            free_cursor: false,
             fonts: Default::default(),
             font_builtin: [true, true],
             attract_on: true,
@@ -286,6 +290,7 @@ impl Config {
                 },
                 "cursor_flash" => c.cursor_flash = v == "on",
                 "line_numbers" => c.line_numbers = v == "on",
+                "free_cursor" => c.free_cursor = v == "on",
                 // A font file means it's in use, unless the line after
                 // says built-in (settings from before that line existed
                 // had no other way to say so).
@@ -384,6 +389,7 @@ impl Config {
              control_key_side = {}\n\
              cursor_flash = {}\n\
              line_numbers = {}\n\
+             free_cursor = {}\n\
              # Font files (.FNT) for the standard and international sets\n\
              font = {}\n\
              font_builtin = {}\n\
@@ -432,6 +438,7 @@ impl Config {
             },
             on_off(self.cursor_flash),
             on_off(self.line_numbers),
+            on_off(self.free_cursor),
             self.fonts[0],
             on_off(self.font_builtin[0]),
             self.fonts[1],
@@ -506,6 +513,7 @@ impl Config {
             border_color,
             cursor_flash,
             line_numbers,
+            free_cursor,
             fonts,
             font_builtin,
             attract_on,
@@ -546,6 +554,7 @@ impl Config {
             border_color,
             cursor_flash,
             line_numbers,
+            free_cursor,
             fonts,
             font_builtin,
             attract_on,
@@ -597,6 +606,7 @@ mod tests {
             },
             cursor_flash: true,
             line_numbers: true,
+            free_cursor: true,
             fonts: ["/home/me/BIG.FNT".into(), "/home/me/X.FNT".into()],
             font_builtin: [false, true],
             wrap: WrapMode::Window,
