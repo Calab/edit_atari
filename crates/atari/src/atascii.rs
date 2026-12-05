@@ -182,13 +182,13 @@ impl retro_core::FileFormat for AtasciiText {
     }
 
     fn extension(&self) -> &'static str {
-        "LST"
+        "TXT"
     }
 
     /// Text in other languages: source for MAC/65 and the Assembler
     /// Editor, Logo, PILOT, FastBASIC and Action!.
     fn shared_extensions(&self) -> &'static [&'static str] {
-        &["TXT", "ASM", "LGO", "PIL", "FB", "ACT"]
+        &["LST", "ASM", "LGO", "PIL", "FB", "ACT"]
     }
 
     fn detect(&self, _bytes: &[u8]) -> bool {

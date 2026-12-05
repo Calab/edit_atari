@@ -29,12 +29,12 @@ const OPEN_FILTERS: &[(&str, &[&str])] = &[
     ("Microsoft BASIC II", &["AMB"]),
     ("FastBASIC", &["FB"]),
     ("MAC/65", &["M65"]),
-    ("Listings", &["LST"]),
+    ("Listing", &["LST"]),
     ("Assembler source", &["ASM"]),
     ("Atari Logo", &["LGO"]),
     ("Atari PILOT", &["PIL"]),
     ("Action!", &["ACT"]),
-    ("Text", &["TXT"]),
+    ("ATASCII text", &["TXT"]),
 ];
 
 /// Help > File Types: the extensions for each language.

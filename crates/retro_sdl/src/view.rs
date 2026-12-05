@@ -432,7 +432,11 @@ impl App {
         }
         let m = &self.spec.machine;
         // The file's type: "Atari BASIC", "ATASCII"...
-        parts.push((self.format.status_name().into(), t.text));
+        // and the extension it is saved with: "ATASCII .TXT".
+        parts.push((
+            format!("{} .{}", self.format.status_name(), self.format.extension()),
+            t.text,
+        ));
         if m.charset() != 0 {
             parts.push((m.charsets()[m.charset()].into(), t.text));
         }

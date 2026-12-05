@@ -1124,10 +1124,7 @@ impl App {
     /// The current name with the text format's extension: PROG.BAS ->
     /// PROG.LST, prog.bas -> prog.lst.
     fn listing_name(&self) -> String {
-        with_extension_like(
-            &self.file_name(),
-            self.spec.machine.text_format().extension(),
-        )
+        with_extension_like(&self.file_name(), "LST")
     }
 
     /// Save to the current file (asking for a name if there isn't one, or
