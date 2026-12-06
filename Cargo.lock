@@ -18,13 +18,14 @@ checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 name = "atari"
 version = "1.7.0"
 dependencies = [
- "retro_core",
+ "retro-core",
 ]
 
 [[package]]
 name = "atari-disk"
-version = "1.0.0"
-source = "git+https://github.com/Calab/atari-disk?tag=v1.0.0#954952b4f2b2472603119e02e482b1a8e42e8178"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05fd2e54cab5a6518044da0403e9c439d0e31c73ffcb1275bfde1574ba9695f8"
 
 [[package]]
 name = "bitflags"
@@ -108,8 +109,8 @@ version = "1.7.0"
 dependencies = [
  "atari",
  "atari-disk",
- "retro_core",
- "retro_sdl",
+ "retro-core",
+ "retro-sdl",
  "winresource",
 ]
 
@@ -385,15 +386,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
-name = "retro_core"
+name = "retro-core"
 version = "1.7.0"
 
 [[package]]
-name = "retro_sdl"
+name = "retro-sdl"
 version = "1.7.0"
 dependencies = [
  "fontdue",
- "retro_core",
+ "retro-core",
  "rfd",
  "sdl2",
 ]

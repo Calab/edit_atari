@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/retro_core",
+    "crates/retro-core",
     "crates/atari",
-    "crates/retro_sdl",
+    "crates/retro-sdl",
     "apps/edit-atari",
     "tools/fontgen",
 ]

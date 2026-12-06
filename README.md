@@ -418,8 +418,8 @@ choose a file" in the Run and Debug view.
 
 | Path                | Contents                                                                                  |
 |---------------------|-------------------------------------------------------------------------------------------|
-| `crates/retro_core` | Machine-independent editor: document, layout, keyboard and disk image interfaces          |
-| `crates/retro_sdl`  | SDL2 window, drawing, sound and settings, shared by all machines                          |
+| `crates/retro-core` | Machine-independent editor: document, layout, keyboard and disk image interfaces          |
+| `crates/retro-sdl`  | SDL2 window, drawing, sound and settings, shared by all machines                          |
 | `crates/atari`      | Atari specifics: ATASCII, character set, keyboard rules, key click                        |
 | `apps/edit-atari` | The Atari editor program, and its disk images (through the atari-disk library)            |
 | `tools/fontgen`     | Converts the pixel TrueType font into the built-in 8x8 character set, and makes the icons |
@@ -429,7 +429,7 @@ choose a file" in the Run and Debug view.
 
 The machine-specific parts sit behind the `Machine`, `KeyboardRules` and
 `DiskImages` traits, so an editor for another 8-bit computer (e.g. a Commodore 64 PETSCII
-editor) can reuse `retro_core` and `retro_sdl`.
+editor) can reuse `retro-core` and `retro-sdl`.
 
 ### Regenerating the character set
 

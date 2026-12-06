@@ -1,5 +1,5 @@
 [package]
-name = "retro_core"
+name = "retro-core"
 edition.workspace = true
 license.workspace = true
 version.workspace = true
