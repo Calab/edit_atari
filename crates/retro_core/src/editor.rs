@@ -130,8 +130,17 @@ impl Editor {
         if !right {
             if pad > 0 {
                 self.set_free(lines, pad - 1);
-            } else if lines > 0 {
-                self.set_free(lines - 1, 0);
+            } else if lines > 1 {
+                // The right edge of the blank row above.
+                self.set_free(lines - 1, w - 1);
+            } else if lines == 1 {
+                // Back up onto the last line, at the right edge of its
+                // last row.
+                self.free_line_edge(self.doc.cursor().line, layout);
+            } else if self.doc.cursor().col == 0 && self.doc.cursor().line > 0 {
+                // From the left edge to the right edge of the line above,
+                // not to the end of its text.
+                self.free_line_edge(self.doc.cursor().line - 1, layout);
             } else {
                 return false;
             }
@@ -156,6 +165,15 @@ impl Editor {
         }
         self.set_free(0, pad + 1);
         true
+    }
+
+    /// Put the free cursor at the right edge of the last screen row of
+    /// line `line`.
+    fn free_line_edge(&mut self, line: usize, layout: &Layout) {
+        let len = self.doc.line(line).len();
+        self.doc.set_cursor(Pos { line, col: len });
+        let limit = layout.rows_for_len(len) * layout.text_cols - 1;
+        self.set_free(0, limit - len);
     }
 
     /// Move up or down `delta` rows through empty space too, aiming for
@@ -449,6 +467,16 @@ impl Editor {
         {
             self.want_x = Option::None;
             self.scroll_to_cursor(layout);
+            return true;
+        }
+        // Right at the right edge of the last line has nowhere to go: the
+        // cursor stays where it is.
+        if self.free_cursor
+            && !extend
+            && action == MoveRight
+            && self.free_offset() != (0, 0)
+            && (self.free_offset().0 > 0 || self.doc.cursor().line + 1 == self.doc.line_count())
+        {
             return true;
         }
         // An ordinary Left/Right move leaves any old empty-space spot behind.

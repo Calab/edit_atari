@@ -62,11 +62,17 @@ fn stops_at_the_screen_edge_then_wraps_on() {
     e.doc.set_cursor(Pos { line: 0, col: 1 });
     press(&mut e, &l, &m, EditAction::MoveRight, 36);
     assert_eq!(e.free_offset(), (0, 36));
-    // Left from the next line's start does not bring the old spot back.
+    // Left from the next line's start goes back to that right edge, not
+    // to the end of the text.
     press(&mut e, &l, &m, EditAction::MoveRight, 1);
     assert_eq!(e.doc.cursor(), Pos { line: 1, col: 0 });
     press(&mut e, &l, &m, EditAction::MoveLeft, 1);
     assert_eq!(e.doc.cursor(), Pos { line: 0, col: 1 });
+    assert_eq!(e.free_offset(), (0, 36));
+    // Off: Left goes to the end of the text as before.
+    e.free_cursor = false;
+    e.doc.set_cursor(Pos { line: 1, col: 0 });
+    press(&mut e, &l, &m, EditAction::MoveLeft, 1);
     assert_eq!(e.free_offset(), (0, 0));
 }
 
@@ -92,4 +98,50 @@ fn off_by_default_clamps() {
     press(&mut e, &l, &m, EditAction::MoveRight, 1);
     assert_eq!(e.doc.cursor(), Pos { line: 1, col: 0 });
     assert_eq!(e.free_offset(), (0, 0));
+}
+
+#[test]
+fn right_at_the_edge_of_the_last_line_stays_put() {
+    let (mut e, l, m) = setup(&["A"]);
+    e.doc.set_cursor(Pos { line: 0, col: 1 });
+    press(&mut e, &l, &m, EditAction::MoveRight, 36);
+    assert_eq!(e.free_offset(), (0, 36));
+    press(&mut e, &l, &m, EditAction::MoveRight, 3);
+    assert_eq!(e.free_offset(), (0, 36));
+    assert_eq!(e.doc.cursor(), Pos { line: 0, col: 1 });
+}
+
+#[test]
+fn right_at_the_edge_below_the_text_stays_put() {
+    let (mut e, l, m) = setup(&["A"]);
+    press(&mut e, &l, &m, EditAction::MoveDown, 2);
+    press(&mut e, &l, &m, EditAction::MoveRight, 40);
+    let at = e.free_offset();
+    assert_eq!(at, (2, 37));
+    press(&mut e, &l, &m, EditAction::MoveRight, 3);
+    assert_eq!(e.free_offset(), at);
+}
+
+#[test]
+fn left_from_the_left_edge_goes_to_the_right_edge_above() {
+    let (mut e, l, m) = setup(&["HELLO", "", "AB"]);
+    e.doc.set_cursor(Pos { line: 2, col: 0 });
+    press(&mut e, &l, &m, EditAction::MoveLeft, 1);
+    assert_eq!(e.doc.cursor(), Pos { line: 1, col: 0 });
+    assert_eq!(e.free_offset(), (0, 37));
+    // Walking left through the empty space.
+    press(&mut e, &l, &m, EditAction::MoveLeft, 37);
+    assert_eq!(e.free_offset(), (0, 0));
+    press(&mut e, &l, &m, EditAction::MoveLeft, 1);
+    assert_eq!(e.doc.cursor(), Pos { line: 0, col: 5 });
+    assert_eq!(e.free_offset(), (0, 32));
+    // Below the text: back up onto the last line's right edge.
+    e.doc.set_cursor(Pos { line: 2, col: 2 });
+    press(&mut e, &l, &m, EditAction::MoveDown, 1);
+    assert_eq!(e.free_offset(), (1, 2));
+    press(&mut e, &l, &m, EditAction::MoveLeft, 2);
+    assert_eq!(e.free_offset(), (1, 0));
+    press(&mut e, &l, &m, EditAction::MoveLeft, 1);
+    assert_eq!(e.free_offset(), (0, 35));
+    assert_eq!(e.doc.cursor(), Pos { line: 2, col: 2 });
 }
