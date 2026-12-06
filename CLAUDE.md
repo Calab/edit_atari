@@ -7,13 +7,15 @@ character grid. GPL-3.0-or-later. Repository: github.com/Calab/edit_atari.
 Edit CBM (`~/Coding/edit-cbm`) and Edit CoCo (`~/Coding/edit-coco`) were
 built from this code and are maintained separately.
 
-## Status (2026-12-05)
-Version 1.7.0 (released 2026-12-01; tag `v1.7.0`). Work since then is on
-`main`, committed and **not pushed**: status bar shows the format's
-extension, ATASCII text defaults to `.TXT`, the free cursor, the standard F
-keys and the Mac ⌥⌘ chords (below). Steve considers the app finished and
-works from tester reports. Untested by hand: the Apple silicon `.dmg`
-(Steve has no such Mac) and the Mac ⌥⌘ chords.
+## Status (2026-12-06)
+Version 1.8.0 is prepared (version bumped; not yet tagged). 1.7.0 was
+released 2026-12-01 (tag `v1.7.0`). 1.8.0 adds: the status bar shows the
+format's extension, ATASCII text defaults to `.TXT`, the free cursor, the
+standard F keys and the Mac ⌥⌘ chords (below), dashes in crate names, and
+`atari-disk` from crates.io. `main` was pushed and CI passed on all four
+systems. Steve considers the app finished and works from tester reports.
+Untested by hand: the Apple silicon `.dmg` (Steve has no such Mac) and the
+Mac ⌥⌘ chords.
 
 ## Layout
 - `apps/edit-atari`: `main.rs` (the `AppSpec`: name, help text, file types,
