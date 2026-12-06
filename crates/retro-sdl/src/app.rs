@@ -4539,6 +4539,12 @@ fn bundled_samples(app_id: &str) -> Option<PathBuf> {
     .map(|d| d.canonicalize().unwrap_or(d))
 }
 
+/// `SAMPLE.TXT` from the bundled samples, shown on the very first start.
+pub fn first_run_sample(app_id: &str) -> Option<PathBuf> {
+    let p = bundled_samples(app_id)?.join("SAMPLE.TXT");
+    p.is_file().then_some(p)
+}
+
 /// The user's home folder (`HOME`, or `USERPROFILE` on Windows).
 fn home_dir() -> Option<PathBuf> {
     ["HOME", "USERPROFILE"]

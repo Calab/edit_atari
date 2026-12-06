@@ -4,6 +4,17 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "Edit Atari: no file",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": {
+                "args": ["build", "-p", "edit-atari", "--bin=edit-atari"],
+                "filter": { "name": "edit-atari", "kind": "bin" }
+            },
+            "args": [],
+            "cwd": "${workspaceFolder}"
+        },
+        {
             "name": "Edit Atari: sample file",
             "type": "lldb",
             "request": "launch",

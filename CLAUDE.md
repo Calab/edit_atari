@@ -69,6 +69,9 @@ Mac ⌥⌘ chords.
   left edge goes to the right edge of the line above. Code: `Editor::free`,
   `free_step`, `click_screen`, `realize`; a click that stays in its cell is
   a click (`press_cell`). Tests: `crates/atari/tests/free_cursor.rs`.
+- **First start:** with no settings file yet, the editor opens the bundled
+  `SAMPLE.TXT`; afterwards it opens blank (`first_run` in `retro-sdl/src/lib.rs`).
+  The View menu lists Key Click (F6) as well as Cursor Flash (Shift+F6).
 - **Status bar** shows what the file was identified as and that format's
   default extension (`ATASCII .TXT`, `BASIC XL .BXL`); the title bar shows
   the file's real name. Content, not the extension, identifies the format.

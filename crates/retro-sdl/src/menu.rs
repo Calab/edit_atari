@@ -171,6 +171,7 @@ pub fn menus(alt_charset: Option<&'static str>, recent: &[String], images: bool)
                 item("&40 Columns", "F4", ToggleWrap),
                 item("&Line Numbers", "Shift+F4", ToggleLineNumbers),
                 item("Free &Cursor", "F5", ToggleFreeCursor),
+                item("Key Clic&k", "F6", ToggleClick),
                 item("Cursor &Flash", "Shift+F6", ToggleCursorFlash),
                 SEP,
                 item("Fo&nts...", "", Fonts),

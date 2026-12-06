@@ -114,6 +114,8 @@ pub fn run(spec: AppSpec, file: Option<PathBuf>) -> Result<(), String> {
     let sdl = sdl2::init()?;
     let video = sdl.video()?;
     let mut app = app::App::new(spec);
+    // No settings file yet (and none to migrate): this is the first start.
+    let first_run = config::Config::path(app.spec.app_id).is_some_and(|p| !p.exists());
 
     // The window opens small; its real size is set below, once the
     // display's pixel density is known.
@@ -232,6 +234,12 @@ pub fn run(spec: AppSpec, file: Option<PathBuf>) -> Result<(), String> {
 
     if let Some(p) = file {
         app.open_path(&p);
+    } else if first_run {
+        // The very first start shows the sample text; after that the
+        // editor opens blank.
+        if let Some(p) = app::first_run_sample(app.spec.app_id) {
+            app.open_path(&p);
+        }
     }
 
     // Audio is optional: carry on silently if it can't be opened.
