@@ -301,11 +301,33 @@ impl Editor {
         Some(text)
     }
 
-    /// Replace the selection (if any) with `text`.
+    /// Replace the selection (if any) with `text`. In overwrite mode with
+    /// no selection, a one-line paste replaces as many codes as it has,
+    /// from the cursor (fewer at the end of the line); with several lines
+    /// the first replaces the rest of the cursor's line and the others
+    /// are inserted after it.
     pub fn paste(&mut self, text: &[Vec<u8>], layout: &Layout) {
         self.checkpoint(None);
         self.realize();
+        let overwrite = self.doc.overwrite && !self.has_selection();
         self.delete_selection();
+        if overwrite && let Some(first) = text.first() {
+            let at = self.doc.cursor();
+            let len = self.doc.line(at.line).len();
+            // Several lines: the first replaces the rest of the line.
+            let end = if text.len() > 1 {
+                len
+            } else {
+                (at.col + first.len()).min(len)
+            };
+            self.doc.delete_range(
+                at,
+                Pos {
+                    line: at.line,
+                    col: end,
+                },
+            );
+        }
         self.doc.insert_text(text);
         self.anchor = None;
         self.scroll_to_cursor(layout);

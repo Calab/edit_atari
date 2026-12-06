@@ -8,12 +8,14 @@ Edit CBM (`~/Coding/edit-cbm`) and Edit CoCo (`~/Coding/edit-coco`) were
 built from this code and are maintained separately.
 
 ## Status (2026-12-06)
-Version 1.8.0 is prepared (version bumped; not yet tagged). 1.7.0 was
-released 2026-12-01 (tag `v1.7.0`). 1.8.0 adds: the status bar shows the
-format's extension, ATASCII text defaults to `.TXT`, the free cursor, the
-standard F keys and the Mac ⌥⌘ chords (below), dashes in crate names, and
-`atari-disk` from crates.io. `main` was pushed and CI passed on all four
-systems. Steve considers the app finished and works from tester reports.
+Version 1.8.1 is released (tag `v1.8.1`). 1.8.0 (tag `v1.8.0`) added: the
+status bar shows the format's extension, ATASCII text defaults to `.TXT`,
+the free cursor, the standard F keys and the Mac ⌥⌘ chords (below), dashes
+in crate names, and `atari-disk` from crates.io. 1.8.1 adds Key Click (F6)
+to the View menu, SAMPLE.TXT on the very first start, and paste that
+overwrites in Overwrite mode (one line replaces as many codes as it has;
+several lines: the first replaces the rest of the line, the others are
+inserted after it). Steve considers the app finished and works from tester reports.
 Untested by hand: the Apple silicon `.dmg` (Steve has no such Mac) and the
 Mac ⌥⌘ chords.
 

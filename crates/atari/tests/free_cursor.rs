@@ -145,3 +145,32 @@ fn left_from_the_left_edge_goes_to_the_right_edge_above() {
     assert_eq!(e.free_offset(), (0, 35));
     assert_eq!(e.doc.cursor(), Pos { line: 2, col: 2 });
 }
+
+#[test]
+fn paste_overwrites_in_overwrite_mode() {
+    let (mut e, l, _m) = setup(&["12345", "ZZ"]);
+    e.free_cursor = false;
+    let v = |s: &str| vec![s.as_bytes().to_vec()];
+    // Insert mode pushes the text over.
+    e.doc.set_cursor(Pos { line: 0, col: 1 });
+    e.paste(&v("ab"), &l);
+    assert_eq!(e.doc.line(0), b"1ab2345");
+    // Overwrite mode replaces from the cursor, in one undo step.
+    e.doc.overwrite = true;
+    e.doc.set_cursor(Pos { line: 0, col: 1 });
+    e.paste(&v("XY"), &l);
+    assert_eq!(e.doc.line(0), b"1XY2345");
+    e.undo(&l);
+    assert_eq!(e.doc.line(0), b"1ab2345");
+    // Past the end of the line it just extends it.
+    e.doc.set_cursor(Pos { line: 1, col: 1 });
+    e.paste(&v("QRS"), &l);
+    assert_eq!(e.doc.line(1), b"ZQRS");
+    // Several lines: the first replaces the rest of the line, the others
+    // are inserted after it.
+    e.doc.set_cursor(Pos { line: 0, col: 0 });
+    e.paste(&[b"AA".to_vec(), b"BB".to_vec()], &l);
+    assert_eq!(e.doc.line(0), b"AA");
+    assert_eq!(e.doc.line(1), b"BB");
+    assert_eq!(e.doc.line(2), b"ZQRS");
+}

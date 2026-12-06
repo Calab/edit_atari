@@ -16,7 +16,7 @@ checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 
 [[package]]
 name = "atari"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "retro-core",
 ]
@@ -105,7 +105,7 @@ dependencies = [
 
 [[package]]
 name = "edit-atari"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "atari",
  "atari-disk",
@@ -164,7 +164,7 @@ dependencies = [
 
 [[package]]
 name = "fontgen"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "png",
  "ttf-parser",
@@ -387,11 +387,11 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "retro-core"
-version = "1.8.0"
+version = "1.8.1"
 
 [[package]]
 name = "retro-sdl"
-version = "1.8.0"
+version = "1.8.1"
 dependencies = [
  "fontdue",
  "retro-core",
