@@ -621,13 +621,24 @@ impl App {
              Ctrl+ + / -  Zoom in / out\n\
              Ctrl+,  Preferences\n"
         };
-        let mut s = format!(
-            "{} - KEYBOARD\n\
+        // The F keys; on a Mac with the ⌥⌘ chord that does the same.
+        let fkeys = if cfg!(target_os = "macos") {
+            "F1 / \u{2325}\u{2318}K  This keyboard help\n\
+             F2 / \u{2318}S  Save\n\
+             F3 / Shift+F3  Find next / previous (\u{2318}G / \u{21E7}\u{2318}G)\n\
+             F4 / \u{2325}\u{2318}C  40 columns / window width\n\
+             Shift+F4 / \u{2325}\u{2318}L  Show / hide line numbers\n\
+             F5 / \u{2325}\u{2318}R  Free cursor on/off (move into empty space and type there)\n\
+             F6  Key click on/off\n\
+             Shift+F6 / \u{2325}\u{2318}B  Flashing / steady cursor\n\
+             F7 / \u{2325}\u{2318}I  Standard / international character set\n\
+             F8 / \u{2325}\u{2318}X  Hex view of the bytes Save would write (Esc or F8 closes; Print prints it)\n\
+             F9 / \u{2318},  Preferences\n\
+             F10  Menus\n\
              \n\
-             {shortcuts}\
-             Drop files on the window to open them (one per window).\n\
-             \n\
-             F1  This keyboard help\n\
+             On a Mac the F keys need Fn held, unless System Settings > Keyboard has \"Use F1, F2, etc. keys as standard function keys\" on. The \u{2325}\u{2318} chords always work."
+        } else {
+            "F1  This keyboard help\n\
              F2  Save\n\
              F3 / Shift+F3  Find next / previous\n\
              F4 / Shift+F4  40 columns / window width; show / hide line numbers\n\
@@ -636,7 +647,15 @@ impl App {
              F7  Standard / international character set\n\
              F8  Hex view of the bytes Save would write (Esc or F8 closes; Print prints it)\n\
              F9  Preferences\n\
-             F10  Menus\n\
+             F10  Menus"
+        };
+        let mut s = format!(
+            "{} - KEYBOARD\n\
+             \n\
+             {shortcuts}\
+             Drop files on the window to open them (one per window).\n\
+             \n\
+             {fkeys}\n\
              \n\
              Insert  Insert / overwrite mode\n\
              Shift+Insert  Insert line\n\

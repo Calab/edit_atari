@@ -4001,6 +4001,14 @@ impl App {
             let cmd = match k {
                 Keycode::N => Some(New),
                 Keycode::O => Some(Open),
+                // The Mac's ⌥⌘ chords for the commands with F keys.
+                Keycode::K if mac && option => Some(KeyHelp),
+                Keycode::C if mac && option => Some(ToggleWrap),
+                Keycode::L if mac && option => Some(ToggleLineNumbers),
+                Keycode::R if mac && option => Some(ToggleFreeCursor),
+                Keycode::B if mac && option => Some(ToggleCursorFlash),
+                Keycode::I if mac && option => Some(ToggleCharset),
+                Keycode::X if mac && option => Some(ToggleHex),
                 // Find: Ctrl+F, Ctrl+H, Ctrl+G; on a Mac ⌘F, ⌥⌘F, ⌘G
                 // (find next), ⇧⌘G, ⌘L.
                 Keycode::F if mac && option => Some(Replace),

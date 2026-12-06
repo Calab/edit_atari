@@ -88,6 +88,14 @@ pub fn shortcut_text(s: &str) -> String {
     // Mac equivalents of keys that aren't simply Ctrl -> Command.
     match s {
         "F3" => return "\u{2318}G".into(),
+        // ⌥⌘ chords for the commands that have F keys.
+        "F1" => return "\u{2325}\u{2318}K".into(),
+        "F4" => return "\u{2325}\u{2318}C".into(),
+        "Shift+F4" => return "\u{2325}\u{2318}L".into(),
+        "F5" => return "\u{2325}\u{2318}R".into(),
+        "Shift+F6" => return "\u{2325}\u{2318}B".into(),
+        "F7" => return "\u{2325}\u{2318}I".into(),
+        "F8" => return "\u{2325}\u{2318}X".into(),
         "Shift+F3" => return "\u{21E7}\u{2318}G".into(),
         "Ctrl+H" => return "\u{2325}\u{2318}F".into(),
         "Ctrl+G" => return "\u{2318}L".into(),

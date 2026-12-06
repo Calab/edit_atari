@@ -190,6 +190,13 @@ start the editor without a file and use File > Open.
 
 Press **F1** (or Help > Keyboard Help) for the full list of keys.
 
+On a Mac the F keys need **Fn**, unless "Use F1, F2, etc. keys as standard
+function keys" is on in System Settings > Keyboard. So the commands that have
+F keys also have ⌥⌘ chords, which the menus show: ⌥⌘K Keyboard Help, ⌥⌘C
+40 Columns, ⌥⌘L Line Numbers, ⌥⌘R Free Cursor, ⌥⌘B Cursor Flash, ⌥⌘I
+character set, ⌥⌘X Hex View. Save is ⌘S, Find next and previous are ⌘G and
+⇧⌘G, and Preferences is ⌘, (as before). Key Click is F6 or in Preferences.
+
 ## File types
 
 The editor reads programs as each language saves them, shown as the
