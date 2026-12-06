@@ -171,7 +171,7 @@ const HELP: &[&str] = &[
     "Tab stops start at screen columns 7, 15,",
     "23, 31 and 39 of each row, as at power-up.",
     "",
-    "F6 switches to the XL/XE international character",
+    "F7 switches to the XL/XE international character",
     "set: accented letters replace the graphics at",
     "$00-$1A, $60 and $7B. With it on, accented letters",
     "typed on the PC keyboard (e.g. é, ñ, ü) are",

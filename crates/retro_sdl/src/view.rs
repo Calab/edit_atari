@@ -630,10 +630,10 @@ impl App {
              F1  This keyboard help\n\
              F2  Save\n\
              F3 / Shift+F3  Find next / previous\n\
-             F4  40 columns / window width\n\
-             F5  Key click on/off\n\
-             F6  Standard / international character set\n\
-             F7  CONTROL key on left/right side toggle\n\
+             F4 / Shift+F4  40 columns / window width; show / hide line numbers\n\
+             F5  Free cursor on/off (move into empty space and type there)\n\
+             F6 / Shift+F6  Key click on/off; flashing / steady cursor\n\
+             F7  Standard / international character set\n\
              F8  Hex view of the bytes Save would write (Esc or F8 closes; Print prints it)\n\
              F9  Preferences\n\
              F10  Menus\n\

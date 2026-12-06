@@ -161,8 +161,9 @@ pub fn menus(alt_charset: Option<&'static str>, recent: &[String], images: bool)
                 item("Zoom &Out", "Ctrl+-", ZoomOut),
                 SEP,
                 item("&40 Columns", "F4", ToggleWrap),
-                item("&Line Numbers", "", ToggleLineNumbers),
-                item("Free &Cursor", "", ToggleFreeCursor),
+                item("&Line Numbers", "Shift+F4", ToggleLineNumbers),
+                item("Free &Cursor", "F5", ToggleFreeCursor),
+                item("Cursor &Flash", "Shift+F6", ToggleCursorFlash),
                 SEP,
                 item("Fo&nts...", "", Fonts),
             ],
@@ -181,7 +182,7 @@ pub fn menus(alt_charset: Option<&'static str>, recent: &[String], images: bool)
         },
     ];
     if let Some(label) = alt_charset {
-        m[2].items.push(item(label, "F6", ToggleCharset));
+        m[2].items.push(item(label, "F7", ToggleCharset));
     }
     m[2].items.extend([SEP, item("He&x View", "F8", ToggleHex)]);
     // Find and Go to Line, in the Edit menu only (not the right-click one).

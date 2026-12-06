@@ -4066,16 +4066,20 @@ impl App {
             self.command(c, ctx);
             return false;
         }
-        // Function keys only act on their own: Shift+F4 is not F4.
+        // Function keys only act on their own, or with Shift where there is
+        // a shifted one: Shift+F4 is Line Numbers, not F4.
         let plain = !shift && !alt && !atari_ctrl;
+        let shifted = shift && !alt && !atari_ctrl;
         let fkey = match k {
+            Keycode::F4 if shifted => Some(Command::ToggleLineNumbers),
+            Keycode::F6 if shifted => Some(Command::ToggleCursorFlash),
             _ if !plain => None,
             Keycode::F1 => Some(Command::KeyHelp),
             Keycode::F2 => Some(Command::Save),
             Keycode::F4 => Some(Command::ToggleWrap),
-            Keycode::F6 => Some(Command::ToggleCharset),
-            Keycode::F5 => Some(Command::ToggleClick),
-            Keycode::F7 => Some(Command::ToggleControlSide),
+            Keycode::F5 => Some(Command::ToggleFreeCursor),
+            Keycode::F6 => Some(Command::ToggleClick),
+            Keycode::F7 => Some(Command::ToggleCharset),
             Keycode::F8 => Some(Command::ToggleHex),
             Keycode::F9 => {
                 self.open_prefs(Field::WarnOn);

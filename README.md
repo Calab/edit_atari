@@ -88,10 +88,9 @@ start the editor without a file and use File > Open.
 - Shows all 256 ATASCII characters, including graphics and inverse video.
 - Atari keyboard behaviour on a PC keyboard:
   - **RIGHT-CTRL** acts as the Atari CONTROL key, so left Ctrl stays free
-    for editor commands. Any Ctrl or Alt key can be chosen instead: F7
-    switches between left and right (Ctrl or Alt is chosen in
-    Preferences). If the left Ctrl is the CONTROL key, the right one
-    does the editor commands. On a Mac, where the commands use ⌘, the left
+    for editor commands. Any Ctrl or Alt key can be chosen instead (the
+    side and Ctrl or Alt are chosen in Preferences). If the left Ctrl is
+    the CONTROL key, the right one does the editor commands. On a Mac, where the commands use ⌘, the left
     **control** key is the Atari CONTROL key by default, and Option can be
     chosen instead.
   - **Esc** before a key inserts that key's character instead of performing
@@ -100,7 +99,7 @@ start the editor without a file and use File > Open.
   - The **`** key (left of 1) is the Atari inverse key: it turns inverse
     video on or off for typed characters.
   - **Caps Lock** clicks like the Atari's CAPS key.
-- **F6** switches between the standard and the XL/XE international
+- **F7** switches between the standard and the XL/XE international
   character set (accented letters in place of the graphics at $00-$1A, $60
   and $7B). With it on, accented letters typed on the PC keyboard are
   inserted as their Atari codes, and copy/paste uses real accented letters.
@@ -113,12 +112,20 @@ start the editor without a file and use File > Open.
   shows the line's length. Change the limit or turn it off in Preferences.
 - 40-column Atari layout with the 2-column margin, or wrapping at the window
   width (F4).
-- Line numbers (View > Line Numbers): each line's number in the editor,
+- Line numbers (View > Line Numbers, Shift+F4): each line's number in the editor,
   in a column left of the text that doesn't take any of the Atari's 40
   columns. The cursor's line is highlighted. They can be printed too.
-- The XL/XE key click, reproduced from the Atari OS click routine (F5 turns it
+- The XL/XE key click, reproduced from the Atari OS click routine (F6 turns it
   off).
-- A steady cursor, as on the Atari, or a flashing one (in Preferences).
+- A steady cursor, as on the Atari, or a flashing one (in Preferences, or
+  Shift+F6).
+- A free cursor (View > Free Cursor, F5, or in Preferences; off by default):
+  the cursor can be moved with the arrow keys or the mouse into empty space,
+  past the end of a line or below the last line, and you can type there. Nothing
+  is added to the text until you type, press Enter or Tab, or paste; then the
+  spaces and blank lines needed are added, as one undo step. Right at the screen
+  edge goes on to the next line (and stops at the edge of the last line); Left at
+  the left edge goes to the right edge of the line above.
 - Atari font files (`.FNT`, 1024 bytes, as Atari font editors save them;
   also as DOS binary-load files) can replace the standard and
   international character sets: View > Fonts shows each set's
