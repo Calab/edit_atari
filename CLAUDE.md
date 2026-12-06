@@ -214,12 +214,15 @@ Gatekeeper workaround.
 - Steve Norton, the author: expert in the Atari 8-bit machines, new to Rust;
   explain cargo steps plainly. VS Code on Ubuntu. About box: "Author: Steve
   Norton and Claude AI", "Copyright © 2026 Steve Norton".
-- **Agree a plan before building anything new:** write it in `tmp/`, ask, wait.
+- **Agree a plan before building anything new:** write it down, ask, wait.
+  Plans and hand-off notes to keep go in `private/notes/`.
 - Commit only when asked; end commit messages with the Co-Authored-By line
   the session gives. **Push only after asking Steve first.**
 - Files for Steve to review (screenshots, samples) go in this project's
-  `tmp/`, not the session scratchpad. Keep test settings out of `~/.config`
-  by pointing `XDG_CONFIG_HOME` at a scratch folder.
+  `tmp/`, not the session scratchpad. `tmp/` is git-ignored and can be
+  emptied at any time, so nothing to keep goes there; files to keep go in
+  `private/` (git-ignored, never commit it). Keep test settings out of
+  `~/.config` by pointing `XDG_CONFIG_HOME` at a scratch folder.
 - Mimic the real Atari behaviour; check against AltirraSDL.
 - CI must pass `cargo fmt --check`, `cargo clippy --workspace --all-targets
   -- -D warnings` and `cargo test --workspace`.
