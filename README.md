@@ -31,12 +31,12 @@ Download the package for your computer from the
 
 | Package                                               | For                                                    |
 |-------------------------------------------------------|--------------------------------------------------------|
-| `edit-atari-1.8.1-windows-x86_64-setup.exe`         | Windows 10 and 11: installer                           |
-| `edit-atari-1.8.1-windows-x86_64.zip`               | Windows 10 and 11: unzip and run, nothing installed    |
-| `edit-atari-1.8.1-macos-apple-silicon.dmg`          | Macs with M1 or later chips, macOS 11 or later         |
-| `edit-atari-1.8.1-macos-intel.dmg`                  | Older Macs with Intel processors, macOS 10.13 or later |
-| `edit-atari-1.8.1-linux-x86_64.deb`                 | 64-bit Debian, Ubuntu, Mint and the like: installer    |
-| `edit-atari-1.8.1-linux-x86_64.tar.gz`              | Any 64-bit Linux: unpack and run `install.sh`          |
+| `edit-atari-1.8.2-windows-x86_64-setup.exe`         | Windows 10 and 11: installer                           |
+| `edit-atari-1.8.2-windows-x86_64.zip`               | Windows 10 and 11: unzip and run, nothing installed    |
+| `edit-atari-1.8.2-macos-apple-silicon.dmg`          | Macs with M1 or later chips, macOS 11 or later         |
+| `edit-atari-1.8.2-macos-intel.dmg`                  | Older Macs with Intel processors, macOS 10.13 or later |
+| `edit-atari-1.8.2-linux-x86_64.deb`                 | 64-bit Debian, Ubuntu, Mint and the like: installer    |
+| `edit-atari-1.8.2-linux-x86_64.tar.gz`              | Any 64-bit Linux: unpack and run `install.sh`          |
 
 (The Mac `.zip` packages are there too, for anyone who prefers them.)
 
@@ -53,7 +53,7 @@ Download the package for your computer from the
   open *System Settings > Privacy & Security*, scroll down and click
   *Open Anyway* (on older macOS, right-click the app and choose *Open*).
 - **Linux, `.deb`**: double-click it, or run
-  `sudo apt install ./edit-atari-1.8.1-linux-x86_64.deb`. *Edit Atari*
+  `sudo apt install ./edit-atari-1.8.2-linux-x86_64.deb`. *Edit Atari*
   appears in the applications menu; `sudo apt remove edit-atari`
   removes it. It also installs the EightBit Atari font for all programs.
 - **Linux, `.tar.gz`**: unpack it and run `./install.sh` in its folder.
@@ -337,7 +337,10 @@ A disk with any other DOS (or none, like most game disks) can't be opened.
   (`_` on DOS 2, say) are left out, and if the name still breaks a rule
   (up to 8 characters, a dot and up to 3 more; DOS 2 names start with a
   letter) the reason is shown and Save waits. Clicking a file in the list
-  takes its name. The format comes from the extension, as with Save As.
+  takes its name. The Format button opens a list of the formats Atari
+  can write (ATASCII text, each BASIC, MAC/65): the one you choose sets
+  the name's extension and decides how the file is written, whatever the
+  name says afterwards. It starts on the document's own format.
   Saving over a file that's there asks first; a locked file is refused.
   On SpartaDOS, files are dated with the computer's clock.
 - **Create Directory** (on the Save to Image page, for MyDOS and SpartaDOS
