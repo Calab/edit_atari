@@ -2323,7 +2323,31 @@ impl App {
                     image,
                     path: p.path_of(&p.name),
                 };
-                self.save_as_target(target, None);
+                // The format chosen on the page decides how the bytes are
+                // written, whatever the name's extension says.
+                let text = self.spec.machine.text_format();
+                let chosen = p.chosen_format().and_then(|n| {
+                    if n == text.name() {
+                        return Some(text);
+                    }
+                    self.spec
+                        .machine
+                        .formats()
+                        .iter()
+                        .copied()
+                        .find(|f| f.can_encode() && f.name() == n)
+                });
+                match chosen {
+                    Some(format) => self.save_to(PendingSave {
+                        target,
+                        replace: false,
+                        format,
+                        then: None,
+                        confirmed: false,
+                        overwrite: false,
+                    }),
+                    None => self.save_as_target(target, None),
+                }
             }
             A::Open => {
                 let Some(p) = &self.image_page else { return };
@@ -2348,6 +2372,24 @@ impl App {
     /// An empty image page; New Image works if the machine can format.
     fn new_image_page(&self, mode: image_page::Mode) -> ImagePage {
         let mut page = ImagePage::new(mode);
+        if mode == image_page::Mode::Save {
+            let text = self.spec.machine.text_format();
+            let mut formats = vec![(text.name(), text.extension())];
+            formats.extend(
+                self.spec
+                    .machine
+                    .formats()
+                    .iter()
+                    .filter(|f| f.can_encode() && !format::same(**f, text))
+                    .map(|f| (f.name(), f.extension())),
+            );
+            // Start on the document's own format.
+            page.format = formats
+                .iter()
+                .position(|f| self.format.can_encode() && f.0 == self.format.name())
+                .unwrap_or(0);
+            page.formats = formats;
+        }
         page.can_new_image = self
             .spec
             .disks

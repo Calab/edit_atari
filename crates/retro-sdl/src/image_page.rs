@@ -36,6 +36,8 @@ pub enum Field {
     Files,
     /// The File name box (Save to Image).
     Name,
+    /// The format to save in (Save to Image).
+    Format,
     Choose,
     NewDir,
     NewImage,
@@ -152,6 +154,14 @@ pub struct ImagePage {
     pub document: Option<Vec<Vec<u8>>>,
     /// The machine can make new images (New Image isn't greyed out).
     pub can_new_image: bool,
+    /// The formats a file can be saved in: name and extension.
+    pub formats: Vec<(&'static str, &'static str)>,
+    /// The chosen one (an index into `formats`).
+    pub format: usize,
+    /// The Format list, while it's open: the highlighted row.
+    format_menu: Option<usize>,
+    format_btn: Rect,
+    format_rows: Vec<(Rect, usize)>,
     pub tree: Vec<TreeRow>,
     pub has_dates: bool,
     /// The directory shown (an index into `tree`).
@@ -199,6 +209,11 @@ impl ImagePage {
             document: None,
             new_image: None,
             can_new_image: false,
+            formats: Vec::new(),
+            format: 0,
+            format_menu: None,
+            format_btn: Rect::new(0, 0, 1, 1),
+            format_rows: Vec::new(),
             tree: Vec::new(),
             has_dates: false,
             dir: 0,
@@ -338,6 +353,32 @@ impl ImagePage {
     /// directory shown has exactly that name (so an odd name made by
     /// another program can be replaced), otherwise only the characters
     /// this disk's names allow (lower case as capitals), cut to 8.3.
+    /// Choose format number `i`: the name's extension becomes the
+    /// format's (added or replaced). The name can then be edited without
+    /// changing the format.
+    pub fn pick_format(&mut self, i: usize) {
+        let Some(&(_, ext)) = self.formats.get(i) else {
+            return;
+        };
+        self.format = i;
+        if self.name.is_empty() {
+            return;
+        }
+        let stem = match self.name.iter().rposition(|&c| c == b'.') {
+            Some(d) => &self.name[..d],
+            None => &self.name[..],
+        };
+        let mut name = stem.to_vec();
+        name.push(b'.');
+        name.extend(ext.bytes());
+        self.set_name(&name);
+    }
+
+    /// The format chosen for saving, if the page offers a choice.
+    pub fn chosen_format(&self) -> Option<&'static str> {
+        self.formats.get(self.format).map(|f| f.0)
+    }
+
     pub fn set_name(&mut self, name: &[u8]) {
         let existing = self.entries().iter().any(|e| !e.is_dir && e.name == name);
         self.name = if existing {
@@ -560,7 +601,16 @@ impl ImagePage {
                 v
             }
             Mode::Save => {
-                let mut v = vec![Field::Tree, Field::Files, Field::Name, Field::Choose];
+                let mut v = vec![
+                    Field::Tree,
+                    Field::Files,
+                    Field::Name,
+                    Field::Format,
+                    Field::Choose,
+                ];
+                if self.formats.len() < 2 {
+                    v.retain(|&f| f != Field::Format);
+                }
                 if self.can_make_dir() {
                     v.push(Field::NewDir);
                 }
@@ -674,6 +724,22 @@ impl ImagePage {
             }
             return Action::None;
         }
+        if let Some(sel) = self.format_menu {
+            let n = self.formats.len().max(1);
+            match k {
+                K::ESCAPE => self.format_menu = None,
+                K::UP => self.format_menu = Some((sel + n - 1) % n),
+                K::DOWN => self.format_menu = Some((sel + 1) % n),
+                K::HOME => self.format_menu = Some(0),
+                K::END => self.format_menu = Some(n - 1),
+                K::RETURN | K::KP_ENTER | K::SPACE => {
+                    self.pick_format(sel);
+                    self.format_menu = None;
+                }
+                _ => {}
+            }
+            return Action::None;
+        }
         self.notice = None;
         if self.new_dir.is_some() {
             let ok = self.new_dir_problem().is_none();
@@ -717,6 +783,9 @@ impl ImagePage {
             Field::NewImage if press => return Action::OpenNewImage,
             Field::Go if press => return self.go(),
             Field::Cancel if press => return Action::Close,
+            Field::Format if press || k == K::DOWN || k == K::UP => {
+                self.format_menu = Some(self.format);
+            }
             Field::Name if enter => return self.save(),
             Field::Name => {
                 let vol = self.vol.as_deref();
@@ -793,6 +862,18 @@ impl ImagePage {
 
     /// A left click; `shift` if Shift is held, `double` for a double click.
     pub fn click(&mut self, x: i32, y: i32, shift: bool, double: bool) -> Action {
+        // The Format list: a row chooses, anywhere else closes it.
+        if self.format_menu.is_some() {
+            if let Some(&(_, i)) = self
+                .format_rows
+                .iter()
+                .find(|(r, _)| r.contains_point((x, y)))
+            {
+                self.pick_format(i);
+            }
+            self.format_menu = None;
+            return Action::None;
+        }
         // A pop-up: only it works while it's open.
         if let Some(p) = &mut self.new_image {
             return match p.click(x, y, shift, double) {
@@ -865,6 +946,10 @@ impl ImagePage {
                     Action::None
                 }
                 Field::NewImage => Action::OpenNewImage,
+                Field::Format => {
+                    self.format_menu = Some(self.format);
+                    Action::None
+                }
                 Field::Go => self.go(),
                 Field::Cancel => Action::Close,
                 Field::Name => {
@@ -987,6 +1072,7 @@ impl ImagePage {
 
         // Names to draw in the machine's characters: where, what, colour,
         // and the box they're clipped to.
+        let mut format_btn = self.format_btn;
         let glyphs: Vec<(i32, i32, Vec<u8>, Color, Rect)>;
         {
             let mut ui = Ui {
@@ -998,7 +1084,7 @@ impl ImagePage {
                 hits: &mut hits,
                 rings: Vec::new(),
                 edges: Vec::new(),
-                in_row: |f| f == Field::Choose,
+                in_row: |f| f == Field::Choose || f == Field::Format,
             };
             // Image: path ......... [Choose Image...]
             let cw = button(ui.font, CHOOSE);
@@ -1196,13 +1282,27 @@ impl ImagePage {
                     focus == Field::Name,
                 );
                 g.extend(parts.into_iter().map(|(x, y, c, fg)| (x, y, c, fg, r)));
+                let mut after = bx + field_w + pad * 3;
+                if self.formats.len() > 1 {
+                    let label = format!("Format: {}", self.formats[self.format].0);
+                    let widest = self
+                        .formats
+                        .iter()
+                        .map(|f| ui.font.measure(&format!("Format: {}", f.0)))
+                        .max()
+                        .unwrap_or(0);
+                    let bw = widest + pad * 4;
+                    ui.button_w(Field::Format, after, ny + pad / 2, bw, &label);
+                    format_btn = Rect::new(after, ny + pad / 2, bw as u32, (lh + pad) as u32);
+                    after += bw + pad * 3;
+                }
                 let note = if self.write_protected {
                     Some("The image is write-protected: it can't be saved to".to_string())
                 } else {
                     problem.filter(|p| !p.is_empty())
                 };
                 if let Some(note) = note {
-                    let tx = bx + field_w + pad * 4;
+                    let tx = after;
                     ui.font
                         .draw(ui.canvas, tx, ny + (row_h - lh) / 2, &note, warning);
                 }
@@ -1253,6 +1353,7 @@ impl ImagePage {
             glyphs = g;
         }
         self.hits = hits;
+        self.format_btn = format_btn;
 
         // Names in the machine's characters, over their rows.
         for (x, y, codes, fg, clip) in glyphs {
@@ -1268,6 +1369,43 @@ impl ImagePage {
         }
         canvas.set_clip_rect(None);
 
+        self.format_rows.clear();
+        if let Some(sel) = self.format_menu {
+            let row_h = lh + pad;
+            let n = self.formats.len() as i32;
+            let widest = self
+                .formats
+                .iter()
+                .map(|f| font.measure(f.0))
+                .max()
+                .unwrap_or(0);
+            let w = (widest + pad * 6).max(self.format_btn.width() as i32);
+            let h = row_h * n + pad;
+            let x = self.format_btn.x().min(width as i32 - w - pad);
+            // Below the button if it fits, else above.
+            let below = self.format_btn.bottom() + 2;
+            let y = if below + h <= height as i32 {
+                below
+            } else {
+                self.format_btn.y() - h - 2
+            };
+            let frame = Rect::new(x, y, w as u32, h as u32);
+            canvas.set_draw_color(Color::RGB(0xFF, 0xFF, 0xFF));
+            let _ = canvas.fill_rect(frame);
+            canvas.set_draw_color(t.border);
+            let _ = canvas.draw_rect(frame);
+            for (i, f) in self.formats.iter().enumerate() {
+                let r = Rect::new(
+                    x + 1,
+                    y + pad / 2 + i as i32 * row_h,
+                    (w - 2) as u32,
+                    row_h as u32,
+                );
+                let fg = row_colors(canvas, r, i == sel, true);
+                font.draw(canvas, x + pad * 3, r.y() + (row_h - lh) / 2, f.0, fg);
+                self.format_rows.push((r, i));
+            }
+        }
         if self.new_dir.is_some() {
             self.draw_new_dir(canvas, font, atlas, (width, height), pad, cell, warning);
         }
