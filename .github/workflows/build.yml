@@ -3,7 +3,7 @@ name: Build
 # Every push builds and tests on Linux, Windows and macOS (Apple Silicon
 # and Intel). Pushing a tag such as v1.0.0 also publishes a GitHub Release
 # with the packages attached: a .tar.gz, .zip and .zip to unpack, and an
-# installer for each: .deb (Linux), Inno Setup .exe (Windows) and .dmg
+# installer for each: .deb and .rpm (Linux), Inno Setup .exe (Windows) and .dmg
 # (both Macs). There is no Snap: its sandbox blocks network drives.
 
 on:
@@ -47,7 +47,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake libx11-dev libxext-dev libxrandr-dev \
+          sudo apt-get install -y rpm cmake libx11-dev libxext-dev libxrandr-dev \
             libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev \
             libwayland-dev libegl-dev libasound2-dev libpulse-dev libdbus-1-dev
 
@@ -94,6 +94,9 @@ jobs:
               packaging/linux/build-deb.sh "$version" target/release/edit-atari \
                 "$dir.deb" "${{ github.server_url }}/${{ github.repository }}"
               echo "INSTALLER=$dir.deb" >> "$GITHUB_ENV"
+              packaging/linux/build-rpm.sh "$version" target/release/edit-atari \
+                "$dir.rpm" "${{ github.server_url }}/${{ github.repository }}"
+              echo "INSTALLER2=$dir.rpm" >> "$GITHUB_ENV"
               ;;
             Windows)
               cp target/release/edit-atari.exe assets/icons/edit-atari.ico "$dir/"
@@ -146,6 +149,13 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           path: ${{ env.INSTALLER }}
+          archive: false
+
+      # Linux has a second installer, the .rpm.
+      - uses: actions/upload-artifact@v7
+        if: env.INSTALLER2 != ''
+        with:
+          path: ${{ env.INSTALLER2 }}
           archive: false
 
   release:

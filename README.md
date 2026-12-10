@@ -36,6 +36,7 @@ Download the package for your computer from the
 | `edit-atari-1.8.2-macos-apple-silicon.dmg`          | Macs with M1 or later chips, macOS 11 or later         |
 | `edit-atari-1.8.2-macos-intel.dmg`                  | Older Macs with Intel processors, macOS 10.13 or later |
 | `edit-atari-1.8.2-linux-x86_64.deb`                 | 64-bit Debian, Ubuntu, Mint and the like: installer    |
+| `edit-atari-1.8.2-linux-x86_64.rpm`                 | 64-bit Fedora, openSUSE and the like: installer        |
 | `edit-atari-1.8.2-linux-x86_64.tar.gz`              | Any 64-bit Linux: unpack and run `install.sh`          |
 
 (The Mac `.zip` packages are there too, for anyone who prefers them.)
@@ -56,6 +57,11 @@ Download the package for your computer from the
   `sudo apt install ./edit-atari-1.8.2-linux-x86_64.deb`. *Edit Atari*
   appears in the applications menu; `sudo apt remove edit-atari`
   removes it. It also installs the EightBit Atari font for all programs.
+- **Linux, `.rpm`**: double-click it, or run
+  `sudo dnf install ./edit-atari-1.8.2-linux-x86_64.rpm` (on openSUSE,
+  `sudo zypper install ./edit-atari-1.8.2-linux-x86_64.rpm`). `sudo dnf
+  remove edit-atari` removes it. Like the `.deb`, it installs the EightBit
+  Atari font for all programs.
 - **Linux, `.tar.gz`**: unpack it and run `./install.sh` in its folder.
   That puts the program in `~/.local/bin` and adds *Edit Atari* to your
   applications menu with its icon. Or just run `./edit-atari` from the
